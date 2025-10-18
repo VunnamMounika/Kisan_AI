@@ -1,0 +1,143 @@
+KisanAI - Project Analysis
+==========================
+
+1) Overview
+-----------
+KisanAI is a two-tier application designed to assist farmers with:
+- Conversational assistance (multi-language, voice capable)
+- Image-based crop diagnosis
+- Market price lookup
+- Price threshold alerts with in-app notifications
+
+The project consists of:
+- Frontend (Flask): UI pages, session handling, proxy API routes to the backend
+- Backend (FastAPI): Business logic, Google Gemini integration, market data, alert scheduling
+
+2) Architecture
+---------------
+- UI: Single-page style dashboard with modals per feature (chat, diagnose, market, alerts, schemes, notifications).
+- API Boundary:
+  - Frontend exposes /api/* endpoints and proxies requests to the backend at API_BASE (http://localhost:8000).
+  - Backend exposes domain endpoints (e.g., /chat, /diagnose-image, /market-prices, /price-alerts, /alerts).
+- Data flow:
+  - Auth (app2.py) uses a local JSON DB (users_db.json).
+  - All feature requests flow through the frontend to avoid CORS complexity and to attach session context.
+  - Files are uploaded from frontend to backend for processing (diagnosis & TTS).
+- Storage:
+  - Backend uses in-memory dictionaries for users/alerts/notifications caches.
+  - Uploads stored on disk in uploads/.
+  - Frontend app2.py uses users_db.json for local signup/login only.
+- Scheduling:
+  - APScheduler (AsyncIOScheduler) runs background jobs in the backend:
+    - check_price_alerts_job: evaluates alerts every ~2 minutes using mock or cached data.
+    - refresh_market_cache_job: optional data gov refresh placeholder.
+
+3) Frontend (Flask)
+-------------------
+Key files:
+- app2.py: Preferred frontend application
+- templates/dashboard.html: Main UI and logic (modals, JS for chat/diagnosis/prices/alerts)
+- templates/login.html: Login/Signup UI
+
+Important endpoints:
+- /api/chat → backend /chat
+- /api/diagnose → backend /diagnose-image
+- /api/market-prices → backend /market-prices
+- /api/price-alerts → backend /price-alerts
+- /api/schemes → backend /schemes
+- /api/scheme-notifications → backend /scheme-notifications
+- /api/subscribe → backend /subscribe
+- /api/language, /api/ui-language: sets session language preferences
+- /api/user: returns user and preferences
+- /api/languages: returns supported language maps
+- /api/alerts (GET): proxy for notifications
+- /api/alerts/read (POST): mark notifications as read
+- /api/alerts/<id> (DELETE): delete a notification
+
+UI/UX notes:
+- Glassmorphism theme with CSS variables; light/dark toggle persisted in localStorage.
+- Collapsible sidebar persisted in localStorage.
+- Each modal clears state on open/close; chat clears prior answer when typing a new question.
+- Voice: Web Speech API (speechSynthesis + speechRecognition when available). Auto-speak optional; Stop Voice button.
+- Notifications: badge in header; polling loop is visibility-aware (30s) to reduce logs.
+
+4) Backend (FastAPI)
+--------------------
+Key file: farmer_agent_app.py
+
+Integrations:
+- Google Gemini (google-generativeai):
+  - /chat uses text model (e.g., gemini-2.5-flash)
+  - /diagnose-image uses image + prompt for concise diagnosis
+- Market data:
+  - /market-prices supports data.gov.in (when DATA_GOV_API_KEY is set) and mock fallback
+
+Core data structures (in-memory):
+- USERS_DB: user profiles for backend auth endpoints (frontend typically uses local JSON; backend also supports /auth/*).
+- SUBSCRIPTIONS_DB: commodity subscriptions
+- PRICE_ALERTS_DB: created alerts with threshold, type, etc.
+- NOTIFICATIONS_DB: per-phone list of notifications
+
+Endpoints:
+- /auth/signup, /auth/login
+- /chat (POST): Gemini text response
+- /diagnose-image (POST): Gemini vision response
+- /market-prices (GET): Price data (real or mock)
+- /schemes (GET): Gemini-generated summary of schemes
+- /subscribe (POST): commodity subscription (demo)
+- /price-alerts (POST): create alerts
+- /scheme-notifications (POST): demo structure
+- /alerts (GET): returns notifications and unread count per phone
+- /alerts/read (POST): marks notifications read (optionally by ids)
+- /alerts/{notification_id} (DELETE): deletes a single notification
+
+Scheduling:
+- check_price_alerts_job groups alerts by (commodity, state), fetches (mock) data, evaluates thresholds, creates notifications, and optionally deactivates matched alerts.
+
+5) Language & Voice
+-------------------
+- Frontend maintains UI language (translations for labels) and content language (chat/diagnosis).
+- Voice language is aligned to content language; best matching voice is selected.
+- For browsers with Web Speech limitations, we added resume logic and brief delays.
+
+6) Security & Persistence Considerations
+----------------------------------------
+- SECRET_KEY should be set in environment for Flask sessions.
+- GOOGLE_API_KEY is required; keep it secret. Use .env or environment variables.
+- DATA_GOV_API_KEY is optional for real price data.
+- In-memory stores (alerts, notifications) reset on backend restart. For production, use a database (SQLite/Postgres) and a message/queue if pushing alerts.
+- Rate limits: The backend tracks basic request counts/quota flags for Gemini; handles 429 with user-facing messages.
+
+7) How to Extend
+-----------------
+- Replace mock market data with real sources, and refine price selection strategy (e.g., nearest mandi, latest date).
+- Persist alerts/notifications to a database; add user notification preferences (SMS/WhatsApp/email).
+- Replace polling with WebSockets/SSE for real-time notifications without repeated GETs.
+- Add role-based access if you introduce admin features.
+- Add more languages to UI translations, and a voice picker in settings.
+
+8) Runbook & Ops Notes
+----------------------
+- Backend health: GET / returns status/services; check logs for scheduler startup and API keys.
+- Common failures:
+  - Missing GOOGLE_API_KEY → backend fails to start.
+  - Backend not on 8000 → frontend shows server connection errors.
+  - Browser denies speech → voice assistant disabled; TTS still works if synthesis available.
+- Logs: alerts GETs appear periodically due to polling; we reduced frequency and pause when tab hidden.
+
+9) File Map (selected)
+----------------------
+- app2.py: Flask routes (auth, proxies), session, language endpoints
+- farmer_agent_app.py: FastAPI app, endpoints, schedulers, Gemini integration, notifications
+- templates/dashboard.html: All UI, styles, modals, JS logic inline
+- templates/login.html: Auth page
+- users_db.json: minimal JSON user database (frontend-only auth)
+- requirements.txt: pinned libraries for Flask/FastAPI/voice/scheduler
+
+10) Quick Start Commands
+------------------------
+Backend:
+- uvicorn farmer_agent_app:app --host 0.0.0.0 --port 8000 --reload
+
+Frontend:
+- python app2.py (after setting SECRET_KEY and installing requirements)

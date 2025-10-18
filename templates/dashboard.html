@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KisanAI Dashboard</title>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 50%, #fdf2f8 100%);
+            --sidebar-gradient: linear-gradient(200deg, #4f46e5 0%, #7c3aed 50%, #ec4899 100%);
+            --card-bg: rgba(255, 255, 255, 0.75);
+            --card-border: rgba(255, 255, 255, 0.6);
+            --text-color: #111827;
+            --muted-text: #6b7280;
+            --brand: #6d28d9;
+            --brand-2: #4f46e5;
+            --accent: #22c55e;
+            --shadow-1: 0 10px 30px rgba(17, 24, 39, 0.08);
+            --shadow-2: 0 20px 60px rgba(17, 24, 39, 0.12);
+            --glass-blur: saturate(180%) blur(10px);
+        }
+        .dark {
+            --bg-gradient: radial-gradient(1200px 600px at 10% -10%, #1f2937 0%, #0b1020 60%, #0a0f1c 100%);
+            --sidebar-gradient: linear-gradient(200deg, #1d4ed8 0%, #7c3aed 50%, #db2777 100%);
+            --card-bg: rgba(17, 24, 39, 0.55);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-color: #e5e7eb;
+            --muted-text: #94a3b8;
+            --brand: #8b5cf6;
+            --brand-2: #60a5fa;
+            --accent: #22c55e;
+            --shadow-1: 0 10px 30px rgba(0, 0, 0, 0.35);
+            --shadow-2: 0 25px 70px rgba(0, 0, 0, 0.45);
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            color: var(--text-color);
+            transition: background 0.6s ease, color 0.3s ease;
+        }
+
+        .container-main {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: var(--sidebar-gradient);
+            color: white;
+            padding: 30px 20px;
+            position: fixed;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-2);
+            z-index: 100;
+            transform: translateX(0);
+            transition: transform .3s ease;
+        }
+
+        .sidebar-header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar-icon {
+            font-size: 3rem;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .sidebar-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .sidebar-item {
+            padding: 12px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-item:hover,
+        .sidebar-item.active {
+            background: rgba(255, 255, 255, 0.1);
+            border-left-color: #4ade80;
+            transform: translateX(5px);
+        }
+
+        /* Language & Voice Section */
+        .sidebar-section {
+            padding: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            margin-top: 20px;
+        }
+
+        .language-selector {
+            margin-bottom: 20px;
+        }
+
+        .language-selector label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .language-selector select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            transition: border-color 0.3s;
+        }
+
+        .language-selector select:focus {
+            outline: none;
+            border-color: #4ade80;
+            box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.2);
+        }
+
+        .voice-assistant {
+            margin-bottom: 15px;
+        }
+
+        .voice-assistant h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: white;
+        }
+
+        #voiceBtn {
+            width: 100%;
+            padding: 12px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        #voiceBtn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+
+        #voiceBtn.listening {
+            background: #f44336 !important;
+            animation: pulse 1.5s infinite !important;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        #voiceStatus {
+            display: none;
+            margin-top: 10px;
+            padding: 8px;
+            background: #fff3cd;
+            color: #856404;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        .auto-speak-container {
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+        }
+
+        .auto-speak-container label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .auto-speak-container input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        .voice-tips {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 5px;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .voice-tips strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .voice-tips ul {
+            margin: 5px 0 0 20px;
+            padding: 0;
+        }
+
+        .sidebar-footer {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .user-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .user-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .user-phone {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .language-select {
+            width: 100%;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            background: white;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .logout-btn {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.02);
+        }
+
+        .main-content {
+            margin-left: 280px;
+            padding: 40px;
+            width: calc(100% - 280px);
+            min-height: 100vh;
+            transition: margin-left .3s ease, width .3s ease;
+        }
+
+        /* Collapsed sidebar state */
+        .sidebar-collapsed .sidebar {
+            transform: translateX(-100%);
+        }
+        .sidebar-collapsed .main-content {
+            margin-left: 0;
+            width: 100%;
+        }
+
+        /* Sidebar toggle button */
+        .sidebar-toggle {
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            color: var(--text-color);
+            border-radius: 10px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: transform .2s ease, box-shadow .2s ease;
+            box-shadow: var(--shadow-1);
+        }
+        .sidebar-toggle:hover { transform: translateY(-1px); }
+
+        .header {
+            background: var(--card-bg);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--card-border);
+            padding: 30px;
+            border-radius: 18px;
+            margin-bottom: 30px;
+            box-shadow: var(--shadow-1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 2.3rem;
+            background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 0;
+            letter-spacing: 0.3px;
+        }
+        .theme-toggle {
+            display: inline-flex;
+            gap: 10px;
+            align-items: center;
+            background: var(--card-bg);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--card-border);
+            padding: 8px 12px;
+            border-radius: 999px;
+            box-shadow: var(--shadow-1);
+        }
+        .toggle-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-color);
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 999px;
+            transition: transform .2s ease;
+        }
+        .toggle-btn:hover { transform: translateY(-1px); }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            padding: 28px;
+            box-shadow: var(--shadow-1);
+            cursor: pointer;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color .25s ease;
+            border-top: 4px solid transparent;
+        }
+
+        .card:hover {
+            transform: translateY(-6px) scale(1.01);
+            box-shadow: var(--shadow-2);
+            border-top-color: var(--brand);
+        }
+
+        .card-icon {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+
+        .card h3 {
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+            color: var(--text-color);
+        }
+
+        .card p {
+            color: var(--muted-text);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s;
+            overflow-y: auto;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background-color: var(--card-bg);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--card-border);
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 18px;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: var(--shadow-2);
+            animation: slideUp 0.3s;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            line-height: 1;
+        }
+
+        .close:hover {
+            color: #667eea;
+        }
+
+        .modal h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            margin-top: 0;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        input[type="text"],
+        input[type="password"],
+        input[type="email"],
+        input[type="number"],
+        input[type="file"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: all 0.3s;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            padding: 12px 22px;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            font-size: 0.98rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+            flex: 1;
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+            color: white;
+            box-shadow: var(--shadow-1);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-2);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.6);
+            color: var(--text-color);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #e0e0e0;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-weight: 500;
+        }
+
+        .message.success {
+            background: rgba(16, 185, 129, 0.12);
+            color: #065f46;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            display: block;
+        }
+
+        .message.error {
+            background: rgba(244, 63, 94, 0.12);
+            color: #7f1d1d;
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            display: block;
+        }
+
+        .message.info {
+            background: rgba(59, 130, 246, 0.12);
+            color: #1e40af;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            display: block;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            display: none;
+            font-weight: 600;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .response-box {
+            background: rgba(255,255,255,0.65);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border-left: 4px solid var(--brand);
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .response-box.show {
+            display: block;
+        }
+
+        .price-card {
+            background: #f9f9f9;
+            border-left: 4px solid #4caf50;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .price-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .price-details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            font-size: 0.9rem;
+        }
+
+        .price-item {
+            background: white;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .price-label {
+            color: #666;
+            font-size: 0.85rem;
+        }
+
+        .price-value {
+            color: #2e7d32;
+            font-weight: 700;
+        }
+
+        .image-preview {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 15px 0;
+            max-height: 300px;
+            display: none;
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+            cursor: pointer;
+        }
+
+        .checkbox-item label {
+            margin: 0;
+            cursor: pointer;
+            flex: 1;
+            font-weight: normal;
+        }
+
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .radio-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .radio-item input[type="radio"] {
+            width: auto;
+            margin-right: 8px;
+            cursor: pointer;
+        }
+
+        .radio-item label {
+            margin: 0;
+            cursor: pointer;
+            flex: 1;
+            font-weight: normal;
+        }
+
+        /* Notification styles */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 5px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 10000;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .notification-success { background: #4CAF50; color: white; }
+        .notification-error { background: #f44336; color: white; }
+        .notification-info { background: #2196F3; color: white; }
+        .notification-warning { background: #ff9800; color: white; }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+                padding: 15px;
+            }
+
+            .main-content {
+                margin-left: 0;
+                padding: 20px;
+                width: 100%;
+            }
+
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .modal-content {
+                width: 95%;
+                margin: 30% auto;
+            }
+
+            .price-details {
+                grid-template-columns: 1fr;
+            }
+
+            .checkbox-group {
+                grid-template-columns: 1fr;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .sidebar-footer {
+                margin-top: 20px;
+            }
+
+            .sidebar-section {
+                padding: 10px !important;
+            }
+            
+            .language-selector {
+                margin-bottom: 15px !important;
+            }
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-main">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <span class="sidebar-icon">🌾</span>
+                <div class="sidebar-title" data-translate="dashboard">KisanAI</div>
+            </div>
+
+            <div class="sidebar-menu">
+                <div class="sidebar-item active" data-translate="chat" onclick="openModal('chat-modal')">💬 Chat Assistant</div>
+                <div class="sidebar-item" data-translate="diagnose" onclick="openModal('diagnose-modal')">🔬 Crop Diagnosis</div>
+                <div class="sidebar-item" data-translate="market" onclick="openModal('market-modal')">📊 Market Prices</div>
+                <div class="sidebar-item" onclick="openModal('alerts-modal')">🔔 Price Alerts</div>
+                <div class="sidebar-item" data-translate="schemes" onclick="openModal('schemes-modal')">🏛️ Gov. Schemes</div>
+                <div class="sidebar-item" onclick="openModal('notifications-modal')">📬 Notifications</div>
+                <div class="sidebar-item" onclick="openModal('subscribe-modal')">📢 Subscribe</div>
+            </div>
+
+            <!-- Language & Voice Assistant Section -->
+            <div class="sidebar-section">
+                
+                <!-- UI Language Selector -->
+                <div class="language-selector">
+                    <label data-translate="webpage_language">Webpage Language</label>
+                    <select id="uiLangSelect" onchange="handleUILangChange(this.value)">
+                        <option value="en">English</option>
+                        <option value="hi">Hindi (हिंदी)</option>
+                        <option value="ta">Tamil (தமிழ்)</option>
+                        <option value="te">Telugu (తెలుగు)</option>
+                        <option value="bn">Bengali (বাংলা)</option>
+                    </select>
+                </div>
+                
+                <!-- Content Language Selector -->
+                <div class="language-selector">
+                    <label data-translate="content_language">Content Language</label>
+                    <select id="contentLangSelect" onchange="handleContentLangChange(this.value)">
+                        <option value="auto">Auto-detect</option>
+                        <option value="en">English</option>
+                        <option value="hi">Hindi (हिंदी)</option>
+                        <option value="ta">Tamil (தமிழ்)</option>
+                        <option value="te">Telugu (తెలుగు)</option>
+                        <option value="kn">Kannada (ಕನ್ನಡ)</option>
+                        <option value="ml">Malayalam (മലയാളം)</option>
+                        <option value="bn">Bengali (বাংলা)</option>
+                        <option value="mr">Marathi (मराठी)</option>
+                    </select>
+                </div>
+                
+                <!-- Voice Assistant Controls -->
+                <div class="voice-assistant">
+                    <h3 data-translate="voice_assistant">🎤 Voice Assistant</h3>
+                    
+                    <!-- Voice Button -->
+                    <button id="voiceBtn" onclick="toggleVoiceInput()">
+                        <i class="fas fa-microphone"></i>
+                        <span data-translate="speak">Speak</span>
+                    </button>
+                    
+                    <!-- Voice Status -->
+                    <div id="voiceStatus">
+                        <i class="fas fa-circle" style="color: #f44336;"></i>
+                        <span data-translate="listening">Listening...</span>
+                    </div>
+                    
+                    <!-- Auto-speak toggle -->
+                    <div class="auto-speak-container">
+                        <label>
+                            <input type="checkbox" id="autoSpeak" checked>
+                            <span>Auto-speak responses</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Voice Tips -->
+                <div class="voice-tips">
+                    <strong>💡 Tips:</strong>
+                    <ul>
+                        <li>Click microphone to start</li>
+                        <li>Speak clearly</li>
+                        <li>Enable auto-speak</li>
+                    </ul>
+                </div>
+                
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-name" id="sidebar-user-name">{{ user.name }}</div>
+                    <div class="user-phone" id="sidebar-user-phone">
+                        {% if user.phone != 'guest' %}{{ user.phone }}{% else %}Guest Mode{% endif %}
+                    </div>
+                </div>
+                <button class="logout-btn" data-translate="logout" onclick="logout()">🚪 Logout</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <div class="header">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <button class="sidebar-toggle" title="Toggle sidebar" onclick="toggleSidebar()">☰</button>
+                    <h1 data-translate="welcome">Welcome to KisanAI 🌾</h1>
+                </div>
+                <div class="theme-toggle">
+                    <button class="toggle-btn" title="Light" onclick="setTheme('light')">🌞</button>
+                    <button class="toggle-btn" title="Dark" onclick="setTheme('dark')">🌙</button>
+                    <button class="toggle-btn" title="Notifications" onclick="openModal('notifications-modal')">🔔 <span id="notifBadge" style="margin-left:6px; font-weight:700; color:#ef4444; display:none;">0</span></button>
+                </div>
+            </div>
+
+            <!-- Content Grid -->
+            <div class="content-grid">
+                <div class="card" onclick="openModal('chat-modal')">
+                    <div class="card-icon">💬</div>
+                    <h3 data-translate="chat">Chat Assistant</h3>
+                    <p>Ask farming questions in any language and get AI-powered answers</p>
+                </div>
+
+                <div class="card" onclick="openModal('diagnose-modal')">
+                    <div class="card-icon">🔬</div>
+                    <h3 data-translate="diagnose">Crop Diagnosis</h3>
+                    <p>Upload crop images to diagnose diseases and get treatment advice</p>
+                </div>
+
+                <div class="card" onclick="openModal('market-modal')">
+                    <div class="card-icon">📊</div>
+                    <h3 data-translate="market">Market Prices</h3>
+                    <p>Get real-time commodity prices from Agmarknet database</p>
+                </div>
+
+                <div class="card" onclick="openModal('alerts-modal')">
+                    <div class="card-icon">🔔</div>
+                    <h3>Price Alerts</h3>
+                    <p>Set price targets and get notifications when prices change</p>
+                </div>
+
+                <div class="card" onclick="openModal('schemes-modal')">
+                    <div class="card-icon">🏛️</div>
+                    <h3 data-translate="schemes">Government Schemes</h3>
+                    <p>Information about agricultural subsidies and government programs</p>
+                </div>
+
+                <div class="card" onclick="openModal('notifications-modal')">
+                    <div class="card-icon">📬</div>
+                    <h3>Notifications</h3>
+                    <p>View all Notifications</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== MODALS ===================== -->
+
+    <!-- Chat Modal -->
+    <div id="chat-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('chat-modal')">&times;</span>
+            <h2>💬 Chat with KisanAI</h2>
+            <div id="chat-message" class="message"></div>
+            <div class="form-group">
+                <label>Your Question</label>
+                <div style="display: flex; gap: 10px;">
+                    <textarea id="chat-input" placeholder="Ask about farming, crops, diseases, weather..." style="flex: 1;"></textarea>
+                    <button onclick="toggleVoiceInput()" style="padding: 10px 15px; background: #4CAF50; color: white; border: none; border-radius: 8px; cursor: pointer;">
+                        <i class="fas fa-microphone"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Language Override (optional)</label>
+                <select id="chat-lang">
+                    <option value="auto">Auto-detect</option>
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="ta">Tamil</option>
+                    <option value="te">Telugu</option>
+                </select>
+            </div>
+            <div class="loading" id="chat-loading"><div class="spinner"></div>Processing...</div>
+            <div id="chat-response" class="response-box scrollbar-hide"></div>
+            <div class="button-group">
+                <button class="btn btn-primary" data-translate="send" onclick="sendChat()">Send Question</button>
+                <button class="btn btn-secondary" onclick="clearChat()">Clear</button>
+                <button class="btn btn-secondary" onclick="stopSpeaking()">Stop Voice</button>
+                <button class="btn btn-secondary" onclick="closeModal('chat-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Crop Diagnosis Modal -->
+    <div id="diagnose-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('diagnose-modal')">&times;</span>
+            <h2>🔬 Crop Disease Diagnosis</h2>
+            <div id="diagnose-message" class="message"></div>
+            <div class="form-group">
+                <label data-translate="upload_image">Upload Crop Image</label>
+                <input type="file" id="diagnose-file" accept="image/*">
+                <img id="diagnose-preview" class="image-preview">
+            </div>
+            <div class="form-group">
+                <label>Crop Name (optional)</label>
+                <input type="text" id="diagnose-crop" placeholder="e.g., wheat, rice, tomato">
+            </div>
+            <div class="form-group">
+                <label>Language</label>
+                <select id="diagnose-lang">
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="ta">Tamil</option>
+                    <option value="te">Telugu</option>
+                </select>
+            </div>
+            <div class="loading" id="diagnose-loading"><div class="spinner"></div>Analyzing image...</div>
+            <div id="diagnose-response" class="response-box scrollbar-hide"></div>
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="sendDiagnose()">Diagnose Disease</button>
+                <button class="btn btn-secondary" onclick="closeModal('diagnose-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Market Prices Modal -->
+    <div id="market-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('market-modal')">&times;</span>
+            <h2>📊 Market Prices</h2>
+            <div id="market-message" class="message"></div>
+            <div class="form-group">
+                <label data-translate="commodity">Commodity *</label>
+                <input type="text" id="market-commodity" placeholder="e.g., wheat, rice, maize" required>
+            </div>
+            <div class="form-group">
+                <label data-translate="state">State (optional)</label>
+                <input type="text" id="market-state" placeholder="e.g., Punjab, Haryana">
+            </div>
+            <div class="form-group">
+                <label>Mandi/Market (optional)</label>
+                <input type="text" id="market-mandi" placeholder="e.g., Ludhiana, Amritsar">
+            </div>
+            <div class="loading" id="market-loading"><div class="spinner"></div>Fetching prices...</div>
+            <div id="market-response" class="scrollbar-hide" style="display:none; max-height: 300px; overflow-y: auto;"></div>
+            <div class="button-group">
+                <button class="btn btn-primary" data-translate="search_prices" onclick="fetchMarketPrices()">Fetch Prices</button>
+                <button class="btn btn-secondary" onclick="closeModal('market-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Price Alerts Modal -->
+    <div id="alerts-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('alerts-modal')">&times;</span>
+            <h2>🔔 Price Alert System</h2>
+            <div id="alerts-message" class="message"></div>
+            <div class="form-group">
+                <label>Commodity</label>
+                <input type="text" id="alert-commodity" placeholder="e.g., wheat" value="wheat">
+            </div>
+            <div class="form-group">
+                <label>State</label>
+                <input type="text" id="alert-state" placeholder="e.g., Punjab">
+            </div>
+            <div class="form-group">
+                <label>Target Price (₹)</label>
+                <input type="number" id="alert-price" placeholder="2000" min="0" value="2000">
+            </div>
+            <div class="form-group">
+                <label>Alert When Price Is:</label>
+                <div class="radio-group">
+                    <div class="radio-item">
+                        <input type="radio" id="alert-above" name="alert-type" value="above" checked>
+                        <label for="alert-above">Above threshold</label>
+                    </div>
+                    <div class="radio-item">
+                        <input type="radio" id="alert-below" name="alert-type" value="below">
+                        <label for="alert-below">Below threshold</label>
+                    </div>
+                </div>
+            </div>
+            <div class="loading" id="alerts-loading"><div class="spinner"></div>Creating alert...</div>
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="createPriceAlert()">Create Alert</button>
+                <button class="btn btn-secondary" onclick="closeModal('alerts-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Government Schemes Modal -->
+    <div id="schemes-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('schemes-modal')">&times;</span>
+            <h2>🏛️ Government Schemes</h2>
+            <div id="schemes-message" class="message"></div>
+            <div class="form-group">
+                <label>Preferred Language</label>
+                <select id="schemes-lang">
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="ta">Tamil</option>
+                    <option value="te">Telugu</option>
+                </select>
+            </div>
+            <div class="loading" id="schemes-loading"><div class="spinner"></div>Fetching schemes...</div>
+            <div id="schemes-response" class="response-box scrollbar-hide"></div>
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="fetchSchemes()">Get Schemes</button>
+                <button class="btn btn-secondary" onclick="closeModal('schemes-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scheme Notifications Modal -->
+    <div id="notifications-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('notifications-modal')">&times;</span>
+            <h2>📬 Notifications</h2>
+            <div id="notifications-message" class="message"></div>
+            <div class="button-group">
+                <button class="btn btn-secondary" onclick="markAllNotificationsRead()">Mark all read</button>
+                <button class="btn btn-secondary" onclick="fetchAlertsAndUpdateBadge()">Refresh</button>
+            </div>
+            <div id="notifications-list" class="scrollbar-hide" style="margin-top:12px;max-height:280px;overflow-y:auto;"></div>
+            <div class="button-group">
+                <button class="btn btn-secondary" onclick="closeModal('notifications-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subscribe Updates Modal -->
+    <div id="subscribe-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('subscribe-modal')">&times;</span>
+            <h2>📢 Subscribe to Market Updates</h2>
+            <div id="subscribe-message" class="message"></div>
+            <div class="form-group">
+                <label>Commodity</label>
+                <input type="text" id="subscribe-commodity" placeholder="e.g., wheat, rice" value="wheat">
+            </div>
+            <div class="loading" id="subscribe-loading"><div class="spinner"></div>Subscribing...</div>
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="subscribeUpdates()">Subscribe</button>
+                <button class="btn btn-secondary" onclick="closeModal('subscribe-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // TRANSLATION & VOICE ASSISTANT
+        // ============================================
+        
+        let currentUILang = 'en';
+        let currentVoiceLang = 'en-US';
+        let recognition = null;
+        let synthesis = window.speechSynthesis;
+        let availableVoices = [];
+        let isListening = false;
+
+        // ==================== TRANSLATION ====================
+        function translatePage(targetLang) {
+            fetch(`/api/translations/${targetLang}`)
+                .then(response => response.json())
+                .then(translations => {
+                    document.querySelectorAll('[data-translate]').forEach(element => {
+                        const key = element.getAttribute('data-translate');
+                        if (translations[key]) {
+                            if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
+                                element.placeholder = translations[key];
+                            } else {
+                                element.textContent = translations[key];
+                            }
+                        }
+                    });
+                    currentUILang = targetLang;
+                    console.log(`Page translated to ${targetLang}`);
+                })
+                .catch(error => {
+                    console.error('Translation error:', error);
+                    showNotification('Translation failed', 'error');
+                });
+        }
+
+        function handleUILangChange(lang) {
+            fetch('/api/ui-language', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ language: lang })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    translatePage(lang);
+                    showNotification('Language updated successfully', 'success');
+                }
+            })
+            .catch(error => {
+                console.error('Error setting UI language:', error);
+                showNotification('Failed to update language', 'error');
+            });
+        }
+
+        function handleContentLangChange(lang) {
+            fetch('/api/language', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ language: lang })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateVoiceLanguage(lang);
+                    showNotification('Content language updated', 'success');
+                }
+            })
+            .catch(error => {
+                console.error('Error setting content language:', error);
+            });
+        }
+
+        function updateVoiceLanguage(lang) {
+            const voiceCodes = {
+                'en': 'en-US', 'hi': 'hi-IN', 'ta': 'ta-IN', 'te': 'te-IN',
+                'kn': 'kn-IN', 'ml': 'ml-IN', 'bn': 'bn-IN', 'mr': 'mr-IN',
+                'gu': 'gu-IN', 'pa': 'pa-IN', 'or': 'or-IN', 'as': 'as-IN',
+                'ur': 'ur-PK', 'ne': 'ne-NP'
+            };
+            currentVoiceLang = voiceCodes[lang] || 'en-US';
+            if (recognition) {
+                recognition.lang = currentVoiceLang;
+            }
+            // Try to pick a matching voice when language changes
+            selectBestVoice();
+        }
+
+        // ==================== VOICE ASSISTANT ====================
+        function initVoiceAssistant() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                console.warn('Speech recognition not supported');
+                showNotification('Voice assistant not supported in this browser', 'warning');
+                return;
+            }
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            recognition.lang = currentVoiceLang;
+            
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                console.log('Recognized:', transcript);
+                const chatInput = document.getElementById('chat-input');
+                if (chatInput) {
+                    chatInput.value = transcript;
+                }
+                stopListening();
+                showNotification('Voice recognized: ' + transcript, 'success');
+            };
+            
+            recognition.onerror = function(event) {
+                console.error('Speech recognition error:', event.error);
+                stopListening();
+                let errorMessage = 'Voice recognition error';
+                if (event.error === 'no-speech') {
+                    errorMessage = 'No speech detected';
+                } else if (event.error === 'not-allowed') {
+                    errorMessage = 'Microphone access denied';
+                }
+                showNotification(errorMessage, 'error');
+            };
+            
+            recognition.onend = function() {
+                stopListening();
+            };
+        }
+
+        function startListening() {
+            if (!recognition) {
+                initVoiceAssistant();
+            }
+            if (recognition && !isListening) {
+                recognition.lang = currentVoiceLang;
+                recognition.start();
+                isListening = true;
+                const voiceBtn = document.getElementById('voiceBtn');
+                const voiceStatus = document.getElementById('voiceStatus');
+                if (voiceBtn) {
+                    voiceBtn.classList.add('listening');
+                    voiceBtn.innerHTML = '<i class="fas fa-stop"></i> <span>Stop</span>';
+                }
+                if (voiceStatus) {
+                    voiceStatus.style.display = 'block';
+                }
+                console.log('Started listening...');
+            }
+        }
+
+        function stopListening() {
+            if (recognition && isListening) {
+                recognition.stop();
+                isListening = false;
+                const voiceBtn = document.getElementById('voiceBtn');
+                const voiceStatus = document.getElementById('voiceStatus');
+                if (voiceBtn) {
+                    voiceBtn.classList.remove('listening');
+                    voiceBtn.innerHTML = '<i class="fas fa-microphone"></i> <span data-translate="speak">Speak</span>';
+                }
+                if (voiceStatus) {
+                    voiceStatus.style.display = 'none';
+                }
+                console.log('Stopped listening');
+            }
+        }
+
+        function toggleVoiceInput() {
+            if (isListening) {
+                stopListening();
+            } else {
+                startListening();
+            }
+        }
+
+        function loadVoicesOnce() {
+            if (!synthesis) return;
+            const load = () => {
+                availableVoices = synthesis.getVoices() || [];
+            };
+            load();
+            if (typeof synthesis.onvoiceschanged !== 'undefined') {
+                synthesis.onvoiceschanged = load;
+            }
+        }
+
+        function selectBestVoice(targetLang = null) {
+            if (!availableVoices || availableVoices.length === 0) return null;
+            const langCode = targetLang || currentVoiceLang;
+            // Exact match first
+            let voice = availableVoices.find(v => v.lang === langCode);
+            if (voice) return voice;
+            // Fallback to same base language
+            const base = (langCode || 'en-US').split('-')[0];
+            voice = availableVoices.find(v => (v.lang || '').startsWith(base));
+            return voice || null;
+        }
+
+        function speakText(text, lang = null) {
+            if (!synthesis) {
+                console.warn('Text-to-speech not supported');
+                return;
+            }
+            // Ensure voices are loaded and pick one matching the language
+            loadVoicesOnce();
+            const targetLang = lang || currentVoiceLang;
+            const voice = selectBestVoice(targetLang);
+
+            // Cancel any ongoing speech, then speak after a short tick
+            try { synthesis.cancel(); } catch (e) {}
+            try { if (synthesis.paused) synthesis.resume(); } catch (e) {}
+
+            const startSpeaking = () => {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = targetLang;
+                if (voice) utterance.voice = voice;
+                utterance.rate = 1.0;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+                utterance.onend = function() { console.log('Finished speaking'); };
+                utterance.onerror = function(event) { console.error('Speech synthesis error:', event.error); };
+                synthesis.speak(utterance);
+                // Chrome sometimes auto-pauses; attempt to resume a few times
+                let attempts = 0;
+                const resumeTimer = setInterval(() => {
+                    if (!synthesis) { clearInterval(resumeTimer); return; }
+                    if (!synthesis.speaking) { clearInterval(resumeTimer); return; }
+                    if (synthesis.paused) { try { synthesis.resume(); } catch(e) {} }
+                    if (++attempts > 10) { clearInterval(resumeTimer); }
+                }, 200);
+            };
+
+            // Some browsers need a short delay after cancel before speaking again
+            setTimeout(startSpeaking, 50);
+        }
+
+        // Allow user to stop ongoing speech immediately
+        function stopSpeaking() {
+            if (synthesis && synthesis.speaking) {
+                synthesis.cancel();
+                showNotification('Voice stopped', 'info');
+            }
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+            notification.style.cssText = `
+                position: fixed; top: 20px; right: 20px; padding: 15px 20px;
+                background: ${type === 'success' ? '#4CAF50' : type === 'error' ? '#f44336' : '#2196F3'};
+                color: white; border-radius: 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+                z-index: 10000; animation: slideIn 0.3s ease;
+            `;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // ==================== MODAL FUNCTIONS ====================
+        function openModal(modalId) {
+            resetModal(modalId);
+            document.getElementById(modalId).style.display = 'block';
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.style.display = 'none';
+            resetModal(modalId);
+        }
+
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                const id = event.target.id;
+                event.target.style.display = 'none';
+                resetModal(id);
+            }
+        }
+
+        // Reset modal contents so old data doesn't persist
+        function resetModal(modalId) {
+            try {
+                switch(modalId) {
+                    case 'chat-modal': {
+                        const msg = document.getElementById('chat-message');
+                        const load = document.getElementById('chat-loading');
+                        const resp = document.getElementById('chat-response');
+                        const input = document.getElementById('chat-input');
+                        if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+                        if (load) { load.style.display = 'none'; }
+                        if (resp) { resp.textContent = ''; resp.classList.remove('show'); }
+                        if (input) { input.value = ''; }
+                        if (typeof stopSpeaking === 'function') { stopSpeaking(); }
+                        break;
+                    }
+                    case 'diagnose-modal': {
+                        const msg = document.getElementById('diagnose-message');
+                        const load = document.getElementById('diagnose-loading');
+                        const resp = document.getElementById('diagnose-response');
+                        const file = document.getElementById('diagnose-file');
+                        const prev = document.getElementById('diagnose-preview');
+                        const crop = document.getElementById('diagnose-crop');
+                        if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+                        if (load) { load.style.display = 'none'; }
+                        if (resp) { resp.textContent = ''; resp.classList.remove('show'); }
+                        if (file) { file.value = ''; }
+                        if (prev) { prev.style.display = 'none'; prev.src = ''; }
+                        if (crop) { crop.value = ''; }
+                        break;
+                    }
+                    case 'market-modal': {
+                        const msg = document.getElementById('market-message');
+                        const load = document.getElementById('market-loading');
+                        const resp = document.getElementById('market-response');
+                        const commodity = document.getElementById('market-commodity');
+                        const state = document.getElementById('market-state');
+                        const mandi = document.getElementById('market-mandi');
+                        if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+                        if (load) { load.style.display = 'none'; }
+                        if (resp) { resp.innerHTML = ''; resp.style.display = 'none'; }
+                        if (commodity) { commodity.value = ''; }
+                        if (state) { state.value = ''; }
+                        if (mandi) { mandi.value = ''; }
+                        break;
+                    }
+                    case 'alerts-modal': {
+                        const msg = document.getElementById('alerts-message');
+                        const load = document.getElementById('alerts-loading');
+                        const commodity = document.getElementById('alert-commodity');
+                        const state = document.getElementById('alert-state');
+                        const price = document.getElementById('alert-price');
+                        const above = document.getElementById('alert-above');
+                        if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+                        if (load) { load.style.display = 'none'; }
+                        if (commodity) { commodity.value = 'wheat'; }
+                        if (state) { state.value = ''; }
+                        if (price) { price.value = '2000'; }
+                        if (above) { above.checked = true; }
+                        break;
+                    }
+                    case 'schemes-modal': {
+                        const msg = document.getElementById('schemes-message');
+                        const load = document.getElementById('schemes-loading');
+                        const resp = document.getElementById('schemes-response');
+                        if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+                        if (load) { load.style.display = 'none'; }
+                        if (resp) { resp.textContent = ''; resp.classList.remove('show'); }
+                        break;
+                    }
+                    case 'notifications-modal': {
+                        const msg = document.getElementById('notifications-message');
+                        const list = document.getElementById('notifications-list');
+                        if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+                        if (list) { /* keep notifications list when closed */ }
+                        break;
+                    }
+                }
+            } catch (e) {
+                // no-op
+            }
+        }
+
+        // ==================== IMAGE PREVIEW ====================
+        document.getElementById('diagnose-file').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const preview = document.getElementById('diagnose-preview');
+                    preview.src = event.target.result;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // ==================== CHAT FUNCTION ====================
+        async function sendChat() {
+            const text = document.getElementById('chat-input').value.trim();
+            const lang = document.getElementById('chat-lang').value;
+            const msgDiv = document.getElementById('chat-message');
+            const loading = document.getElementById('chat-loading');
+            const responseDiv = document.getElementById('chat-response');
+
+            if (!text) {
+                showMessage(msgDiv, 'Please enter a question', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+            responseDiv.classList.remove('show');
+            responseDiv.textContent = '';
+            if (typeof stopSpeaking === 'function') { stopSpeaking(); }
+            msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text, lang: lang !== 'auto' ? lang : null })
+                });
+
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    responseDiv.textContent = data.reply;
+                    responseDiv.classList.add('show');
+                    document.getElementById('chat-input').value = '';
+                    
+                    // Auto-speak if enabled
+                    const autoSpeakEnabled = document.getElementById('autoSpeak')?.checked;
+                    if (autoSpeakEnabled) {
+                        speakText(data.reply);
+                    }
+                } else {
+                    showMessage(msgDiv, data.error || 'Failed to get response', 'error');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+            }
+        }
+
+        function clearChat() {
+            const msgDiv = document.getElementById('chat-message');
+            const responseDiv = document.getElementById('chat-response');
+            const input = document.getElementById('chat-input');
+            if (msgDiv) { msgDiv.style.display = 'none'; msgDiv.textContent = ''; }
+            if (responseDiv) { responseDiv.textContent = ''; responseDiv.classList.remove('show'); }
+            if (input) { input.value = ''; }
+            if (typeof stopSpeaking === 'function') { stopSpeaking(); }
+        }
+
+        // ==================== ALERTS POLLING ====================
+        async function fetchAlertsAndUpdateBadge() {
+            try {
+                const r = await fetch('/api/alerts');
+                const data = await r.json();
+                const unread = data.unread || 0;
+                const badge = document.getElementById('notifBadge');
+                if (badge) {
+                    if (unread > 0) {
+                        badge.textContent = unread;
+                        badge.style.display = 'inline-block';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                }
+                // If notifications modal is open, render list
+                const notifModal = document.getElementById('notifications-modal');
+                if (notifModal && notifModal.style.display === 'block') {
+                    renderNotificationsList(data.notifications || []);
+                }
+            } catch (e) {
+                // ignore polling errors
+            }
+        }
+
+        let alertsPollTimer = null;
+        function pollAlertsLoop(initialDelay = 0) {
+            if (alertsPollTimer) {
+                clearTimeout(alertsPollTimer);
+                alertsPollTimer = null;
+            }
+            const loop = async () => {
+                // Pause polling when tab is hidden to avoid continuous logs
+                if (!document.hidden) {
+                    await fetchAlertsAndUpdateBadge();
+                }
+                // Poll slower (30s) to reduce backend log noise
+                alertsPollTimer = setTimeout(loop, 30000);
+            };
+            alertsPollTimer = setTimeout(loop, initialDelay);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                // Fetch immediately when user returns to the tab
+                fetchAlertsAndUpdateBadge();
+            }
+        });
+
+        function renderNotificationsList(list) {
+            const container = document.getElementById('notifications-message');
+            if (!container) return;
+            if (!list.length) {
+                container.className = 'message info';
+                container.textContent = 'No notifications yet';
+                container.style.display = 'block';
+                return;
+            }
+            container.style.display = 'none';
+            const target = document.getElementById('notifications-list');
+            if (!target) return;
+            let html = '';
+            list.forEach(n => {
+                html += `
+                    <div class="price-card" data-id="${n.id}">
+                        <div class="price-title" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                            <span>${n.title}</span>
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="font-size:0.8rem; color:#64748b;">${new Date(n.created_at).toLocaleString()}</span>
+                                <button class="btn btn-secondary" style="flex:none;padding:6px 10px;" onclick="deleteNotification('${n.id}')">✖</button>
+                            </div>
+                        </div>
+                        <div>${n.message}</div>
+                    </div>
+                `;
+            });
+            target.innerHTML = html;
+        }
+
+        async function deleteNotification(id) {
+            try {
+                const r = await fetch(`/api/alerts/${id}`, { method: 'DELETE' });
+                const data = await r.json();
+                if (data.success && data.deleted) {
+                    // Remove from DOM and refresh badge count
+                    const card = document.querySelector(`.price-card[data-id="${id}"]`);
+                    if (card) card.remove();
+                    fetchAlertsAndUpdateBadge();
+                }
+            } catch (e) {}
+        }
+
+        async function markAllNotificationsRead() {
+            try {
+                await fetch('/api/alerts/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+                fetchAlertsAndUpdateBadge();
+            } catch (e) {}
+        }
+
+        // ==================== CROP DIAGNOSIS ====================
+        async function sendDiagnose() {
+            const file = document.getElementById('diagnose-file').files[0];
+            const crop = document.getElementById('diagnose-crop').value;
+            const lang = document.getElementById('diagnose-lang').value;
+            const msgDiv = document.getElementById('diagnose-message');
+            const loading = document.getElementById('diagnose-loading');
+            const responseDiv = document.getElementById('diagnose-response');
+
+            if (!file) {
+                showMessage(msgDiv, 'Please select an image', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('crop', crop);
+            formData.append('lang', lang);
+
+            loading.style.display = 'block';
+            responseDiv.classList.remove('show');
+            msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/diagnose', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    responseDiv.textContent = data.diagnosis;
+                    responseDiv.classList.add('show');
+                    document.getElementById('diagnose-file').value = '';
+                    document.getElementById('diagnose-preview').style.display = 'none';
+                } else {
+                    showMessage(msgDiv, data.error || 'Diagnosis failed', 'error');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+            }
+        }
+
+        // ==================== MARKET PRICES ====================
+        async function fetchMarketPrices() {
+            const commodity = document.getElementById('market-commodity').value.trim();
+            const state = document.getElementById('market-state').value.trim();
+            const mandi = document.getElementById('market-mandi').value.trim();
+            const msgDiv = document.getElementById('market-message');
+            const loading = document.getElementById('market-loading');
+            const responseDiv = document.getElementById('market-response');
+
+            if (!commodity) {
+                showMessage(msgDiv, 'Please enter commodity name', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+            responseDiv.style.display = 'none';
+            msgDiv.style.display = 'none';
+
+            try {
+                const params = new URLSearchParams({ commodity });
+                if (state) params.append('state', state);
+                if (mandi) params.append('mandi', mandi);
+
+                const response = await fetch(`/api/market-prices?${params}`);
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    if (!data.records || data.records.length === 0) {
+                        showMessage(msgDiv, 'No records found for this commodity', 'info');
+                        return;
+                    }
+
+                    let html = '<div style="padding: 10px 0;">';
+                    data.records.forEach((record, i) => {
+                        html += `
+                            <div class="price-card">
+                                <div class="price-title">${i + 1}. ${record.market} (${record.state})</div>
+                                <div class="price-details">
+                                    <div class="price-item">
+                                        <div class="price-label">Min</div>
+                                        <div class="price-value">₹${record.min_price}</div>
+                                    </div>
+                                    <div class="price-item">
+                                        <div class="price-label">Max</div>
+                                        <div class="price-value">₹${record.max_price}</div>
+                                    </div>
+                                    <div class="price-item">
+                                        <div class="price-label">Modal</div>
+                                        <div class="price-value">₹${record.modal_price}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                    responseDiv.innerHTML = html;
+                    responseDiv.style.display = 'block';
+                } else {
+                    showMessage(msgDiv, data.error || 'Failed to fetch prices', 'error');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+            }
+        }
+
+        // ==================== PRICE ALERTS ====================
+        async function createPriceAlert() {
+            const commodity = document.getElementById('alert-commodity').value.trim();
+            const state = document.getElementById('alert-state').value.trim();
+            const threshold = document.getElementById('alert-price').value;
+            const alert_type = document.querySelector('input[name="alert-type"]:checked').value;
+            const msgDiv = document.getElementById('alerts-message');
+            const loading = document.getElementById('alerts-loading');
+
+            if (!commodity || !threshold) {
+                showMessage(msgDiv, 'Please fill all required fields', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+            msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/price-alerts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ commodity, state, threshold: parseInt(threshold), alert_type })
+                });
+
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    showMessage(msgDiv, '✅ Price alert created successfully!', 'success');
+                    document.getElementById('alert-commodity').value = 'wheat';
+                    document.getElementById('alert-state').value = '';
+                    document.getElementById('alert-price').value = '2000';
+                } else {
+                    showMessage(msgDiv, data.error || 'Failed to create alert', 'error');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+            }
+        }
+
+        // ==================== GOVERNMENT SCHEMES ====================
+        async function fetchSchemes() {
+            const lang = document.getElementById('schemes-lang').value;
+            const msgDiv = document.getElementById('schemes-message');
+            const loading = document.getElementById('schemes-loading');
+            const responseDiv = document.getElementById('schemes-response');
+
+            loading.style.display = 'block';
+            responseDiv.classList.remove('show');
+            msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`/api/schemes?lang=${lang}`);
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    responseDiv.textContent = data.summary;
+                    responseDiv.classList.add('show');
+                } else {
+                    showMessage(msgDiv, data.error || 'Failed to fetch schemes', 'error');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+            }
+        }
+
+        // ==================== SCHEME NOTIFICATIONS ====================
+        async function subscribeSchemes() {
+            const categories = [];
+            document.querySelectorAll('#notifications-modal .checkbox-group input[type="checkbox"]:checked').forEach(el => {
+                categories.push(el.value);
+            });
+            const frequency = document.querySelector('#notifications-modal input[name="frequency"]:checked').value;
+            const msgDiv = document.getElementById('notifications-message');
+            const loading = document.getElementById('notifications-loading');
+
+            if (categories.length === 0) {
+                showMessage(msgDiv, 'Please select at least one category', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+            msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/scheme-notifications', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ categories, frequency })
+                });
+
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    showMessage(msgDiv, '✅ Successfully subscribed to scheme notifications!', 'success');
+                    document.querySelectorAll('#notifications-modal input[type="checkbox"]').forEach(el => el.checked = false);
+                } else {
+                    showMessage(msgDiv, data.error || 'Subscription failed', 'error');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+            }
+        }
+
+        // ==================== MARKET UPDATES ====================
+        async function subscribeUpdates() {
+            const commodity = document.getElementById('subscribe-commodity').value.trim();
+            const msgDiv = document.getElementById('subscribe-message');
+            const loading = document.getElementById('subscribe-loading');
+
+            if (!commodity) {
+                showMessage(msgDiv, 'Please enter commodity name', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+            msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ commodity })
+                });
+
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    showMessage(msgDiv, `✅ Successfully subscribed to ${commodity} updates!`, 'success');
+                    document.getElementById('subscribe-commodity').value = 'wheat';
+                } else {
+                    showMessage(msgDiv, data.error || 'Subscription failed', 'error');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+            }
+        }
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function showMessage(element, text, type) {
+            element.textContent = text;
+            element.className = `message ${type}`;
+            element.style.display = 'block';
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.location.href = '/logout';
+            }
+        }
+
+        // ==================== THEME TOGGLE ====================
+        function setTheme(mode) {
+            try {
+                if (mode === 'dark') {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('kisanai-theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('kisanai-theme', 'light');
+                }
+            } catch (e) {}
+        }
+
+        // ==================== SIDEBAR TOGGLE ====================
+        function applySidebarState(collapsed) {
+            const root = document.documentElement;
+            if (collapsed) {
+                root.classList.add('sidebar-collapsed');
+            } else {
+                root.classList.remove('sidebar-collapsed');
+            }
+        }
+
+        function toggleSidebar() {
+            try {
+                const root = document.documentElement;
+                const collapsed = !root.classList.contains('sidebar-collapsed');
+                applySidebarState(collapsed);
+                localStorage.setItem('kisanai-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {}
+        }
+
+        // ==================== INITIALIZE ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Initializing translation and voice assistant...');
+            initVoiceAssistant();
+            loadVoicesOnce();
+            // Apply saved theme early
+            try {
+                const saved = localStorage.getItem('kisanai-theme');
+                if (saved === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+            // Apply saved sidebar state
+            try {
+                const s = localStorage.getItem('kisanai-sidebar');
+                applySidebarState(s === 'collapsed');
+            } catch (e) {}
+            
+            fetch('/api/user')
+                .then(r => r.json())
+                .then(data => {
+                    if (data.user) {
+                        document.getElementById('sidebar-user-name').textContent = data.user.name || 'User';
+                        if (data.user.phone !== 'guest') {
+                            document.getElementById('sidebar-user-phone').textContent = data.user.phone || '';
+                        }
+                    }
+                    currentUILang = data.ui_language || 'en';
+                    currentVoiceLang = data.voice_code || 'en-US';
+                    
+                    const uiLangSelect = document.getElementById('uiLangSelect');
+                    const contentLangSelect = document.getElementById('contentLangSelect');
+                    
+                    if (uiLangSelect) {
+                        uiLangSelect.value = currentUILang;
+                    }
+                    if (contentLangSelect) {
+                        contentLangSelect.value = data.preferred_language || 'en';
+                    }
+                    
+                    if (currentUILang !== 'en') {
+                        translatePage(currentUILang);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading user preferences:', error);
+                });
+
+            // Start alerts polling with visibility-aware loop
+            fetchAlertsAndUpdateBadge();
+            pollAlertsLoop(30000);
+
+            // Clear previous chat response while typing a new question
+            const chatInputEl = document.getElementById('chat-input');
+            if (chatInputEl) {
+                chatInputEl.addEventListener('input', function() {
+                    const responseDiv = document.getElementById('chat-response');
+                    const msgDiv = document.getElementById('chat-message');
+                    if (responseDiv) { responseDiv.textContent = ''; responseDiv.classList.remove('show'); }
+                    if (msgDiv) { msgDiv.style.display = 'none'; msgDiv.textContent = ''; }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

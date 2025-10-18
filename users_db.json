@@ -1,0 +1,13 @@
+{
+  "users": [
+    {
+      "id": "user_1",
+      "name": "uday aditya",
+      "phone": "9573271900",
+      "state": "telangana",
+      "district": "hyderabad",
+      "password": "0a1476e86fd6bc3be455323fade3d0332ef8f2ab4431e5e35f73dfd81e01c753",
+      "created_at": "2025-10-15T17:36:56.609484"
+    }
+  ]
+}
