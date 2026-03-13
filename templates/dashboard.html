@@ -6,33 +6,708 @@
     <title>KisanAI Dashboard</title>
     <!-- Font Awesome for Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Translation and Voice Input -->
+    <script src="{{ url_for('static', filename='js/translation-voice.js') }}"></script>
+    <!-- Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/weather.css') }}">
+    <!-- Weather Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.12/css/weather-icons.min.css">
+    
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/market_prices.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/price_alerts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/weather.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/eligibility_checker.js') }}"></script>
+    <script>
+        // Global language setting function
+        function setLanguage(lang) {
+            // Close any open dropdowns
+            document.querySelectorAll('.language-dropdown').forEach(dropdown => {
+                dropdown.style.display = 'none';
+            });
+            
+            // Update UI to show selected language
+            const languageOptions = document.querySelectorAll('.language-option');
+            languageOptions.forEach(option => {
+                option.classList.remove('active');
+                if (option.getAttribute('onclick').includes(`'${lang}'`)) {
+                    option.classList.add('active');
+                    // Update the button text
+                    const langName = option.textContent.trim();
+                    const button = option.closest('.language-selector').querySelector('span');
+                    if (button) {
+                        button.textContent = langName;
+                    }
+                }
+            });
+            
+            // Save language preference to localStorage
+            localStorage.setItem('preferredLanguage', lang);
+            
+            // Send the language preference to the server
+            fetch('/api/language', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ language: lang })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Show success message
+                    showNotification(`Language changed to ${lang}`, 'success');
+                    // Reload the page to apply language changes
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    showNotification('Failed to change language', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error changing language:', error);
+                showNotification('Error changing language', 'error');
+            });
+        }
+
+        // Modal management with enhanced error handling
+        const modalInstances = new Map();
+        
+        // Initialize all modals on document ready
+        // Close language dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.language-selector')) {
+                document.querySelectorAll('.language-dropdown').forEach(dropdown => {
+                    dropdown.style.display = 'none';
+                });
+            }
+        });
+        
+        // Toggle language dropdown
+        document.querySelectorAll('.language-selector').forEach(selector => {
+            selector.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const dropdown = this.querySelector('.language-dropdown');
+                const isVisible = dropdown.style.display === 'block';
+                
+                // Hide all other dropdowns
+                document.querySelectorAll('.language-dropdown').forEach(d => {
+                    d.style.display = 'none';
+                });
+                
+                // Toggle current dropdown
+                dropdown.style.display = isVisible ? 'none' : 'block';
+            });
+        });
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize all modals found in the document
+            document.querySelectorAll('.modal').forEach(modalElement => {
+                const modalId = modalElement.id;
+                if (modalId) {
+                    try {
+                        const modalInstance = bootstrap.Modal.getOrCreateInstance(modalElement, {
+                            backdrop: true,
+                            keyboard: true
+                        });
+                        modalInstances.set(modalId, modalInstance);
+                        console.log('Successfully initialized modal:', modalId);
+                    } catch (error) {
+                        console.error('Failed to initialize modal', modalId, ':', error);
+                    }
+                }
+            });
+            
+            // Initialize any modal-specific functionality
+            initializeModalFeatures();
+        });
+        
+        function initializeModalFeatures() {
+            // Initialize weather modal
+            const weatherModal = document.getElementById('weather-modal');
+            if (weatherModal && typeof initWeather === 'function') {
+                weatherModal.addEventListener('shown.bs.modal', function onWeatherModalShown() {
+                    if (!window.weatherInitialized) {
+                        window.weatherInitialized = true;
+                        initWeather();
+                        // Keep the listener for subsequent opens
+                    }
+                });
+            }
+
+            // Initialize chat modal
+            const chatModal = document.getElementById('chat-modal');
+            if (chatModal && typeof initChat === 'function') {
+                chatModal.addEventListener('shown.bs.modal', function onChatModalShown() {
+                    if (!window.chatModelInitialized) {
+                        window.chatModelInitialized = true;
+                        initChat();
+                        // Keep the listener for subsequent opens
+                    }
+                });
+            }
+            
+            // Initialize ID verification modal if it exists
+            const idVerificationModal = document.getElementById('id-verification-modal');
+            if (idVerificationModal && typeof initIDVerification === 'function') {
+                idVerificationModal.addEventListener('shown.bs.modal', function onIDVerificationShown() {
+                    if (!window.idVerificationInitialized) {
+                        window.idVerificationInitialized = true;
+                        initIDVerification();
+                    }
+                });
+            }
+        }
+        
+        function openModal(modalId) {
+            console.log('Attempting to open modal:', modalId);
+            
+            try {
+                const modalElement = document.getElementById(modalId);
+                if (!modalElement) {
+                    console.error('Modal element not found:', modalId);
+                    return;
+                }
+                
+                if (!modalElement.classList.contains('modal')) {
+                    console.error('Element is not a modal:', modalId, modalElement);
+                    return;
+                }
+                
+                // Get or create modal instance safely
+                let modalInstance = modalInstances.get(modalId);
+                if (!modalInstance) {
+                    try {
+                        modalInstance = bootstrap.Modal.getOrCreateInstance(modalElement);
+                        modalInstances.set(modalId, modalInstance);
+                    } catch (error) {
+                        console.error('Failed to get or create modal instance:', error);
+                        // Fallback to direct show
+                        modalElement.style.display = 'block';
+                        modalElement.classList.add('show');
+                        document.body.classList.add('modal-open');
+                        return;
+                    }
+                }
+                
+                // Show the modal with proper context
+                if (modalInstance && typeof modalInstance.show === 'function') {
+                    try {
+                        // Ensure the modal is shown with the correct context
+                        modalInstance.show.call(modalInstance);
+                    } catch (showError) {
+                        console.error('Error showing modal:', showError);
+                        // Fallback to direct show
+                        modalElement.style.display = 'block';
+                        modalElement.classList.add('show');
+                        document.body.classList.add('modal-open');
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Error in openModal for', modalId, ':', error);
+            }
+        }
+        
+        function closeModal(modalId) {
+            console.log('Closing modal:', modalId);
+            
+            try {
+                const modalElement = document.getElementById(modalId);
+                if (!modalElement) {
+                    console.error('Modal element not found:', modalId);
+                    return;
+                }
+                
+                // Get the modal instance
+                const modalInstance = modalInstances.get(modalId);
+                
+                // Use Bootstrap's hide method if available
+                if (modalInstance && typeof modalInstance.hide === 'function') {
+                    try {
+                        modalInstance.hide.call(modalInstance);
+                    } catch (hideError) {
+                        console.error('Error hiding modal with instance:', hideError);
+                        fallbackHideModal(modalElement);
+                    }
+                } else {
+                    fallbackHideModal(modalElement);
+                }
+                
+            } catch (error) {
+                console.error('Error in closeModal:', error);
+                // Last resort: try to clean up the modal state
+                try {
+                    const modalElement = document.getElementById(modalId);
+                    if (modalElement) {
+                        fallbackHideModal(modalElement);
+                    }
+                } catch (e) {
+                    console.error('Error in fallback close:', e);
+                }
+            }
+        }
+        
+        function fallbackHideModal(modalElement) {
+            // Hide the modal
+            modalElement.style.display = 'none';
+            modalElement.classList.remove('show');
+            
+            // Clean up attributes
+            modalElement.setAttribute('aria-hidden', 'true');
+            modalElement.removeAttribute('aria-modal');
+            modalElement.removeAttribute('role');
+            modalElement.removeAttribute('style');
+            
+            // Remove backdrop
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            backdrops.forEach(backdrop => {
+                if (backdrop && backdrop.parentNode) {
+                    backdrop.parentNode.removeChild(backdrop);
+                }
+            });
+            
+            // Reset body styles
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+            
+            // Trigger any hidden event handlers
+            const hiddenEvent = new Event('hidden.bs.modal');
+            modalElement.dispatchEvent(hiddenEvent);
+        }
+        
+        // ==================== GLOBAL CHAT FUNCTION ====================
+        async function sendChat() {
+            const text = document.getElementById('chat-input').value.trim();
+            const lang = document.getElementById('chat-lang').value;
+            const msgDiv = document.getElementById('chat-message');
+            const loading = document.getElementById('chat-loading');
+            const responseDiv = document.getElementById('chat-response');
+
+            if (!text) {
+                showMessage(msgDiv, 'Please enter a question', 'error');
+                return;
+            }
+
+            loading.style.display = 'block';
+            responseDiv.classList.remove('show');
+            responseDiv.textContent = '';
+            if (typeof stopSpeaking === 'function') { stopSpeaking(); }
+            msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text, lang: lang !== 'auto' ? lang : null })
+                });
+
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (response.ok) {
+                    responseDiv.textContent = data.reply;
+                    responseDiv.classList.add('show');
+                    document.getElementById('chat-input').value = '';
+                    
+                    // Auto-speak if enabled
+                    const autoSpeakEnabled = document.getElementById('autoSpeak')?.checked;
+                    if (autoSpeakEnabled && typeof speakText === 'function') {
+                        speakText(data.reply, lang !== 'auto' ? lang : null);
+                    }
+                } else {
+                    throw new Error(data.error || 'Failed to get response');
+                }
+            } catch (error) {
+                console.error('Chat error:', error);
+                loading.style.display = 'none';
+                showMessage(msgDiv, 'Error: ' + error.message, 'error');
+            }
+        }
+        
+        // ==================== SCHEMES FUNCTION ====================
+        async function fetchSchemes() {
+            const lang = document.getElementById('schemes-lang').value;
+            const loading = document.getElementById('schemes-loading');
+            const responseDiv = document.getElementById('schemes-response');
+            const msgDiv = document.getElementById('schemes-message');
+
+            loading.style.display = 'block';
+            responseDiv.classList.remove('show');
+            responseDiv.textContent = '';
+            if (msgDiv) msgDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`/api/schemes?lang=${encodeURIComponent(lang)}`, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (data.summary) {
+                    // Format the response to match what formatSchemes expects
+                    const schemesData = {
+                        schemes: [{
+                            name: "Government Schemes",
+                            description: data.summary,
+                            eligibility: "Varies by scheme",
+                            link: "#"
+                        }]
+                    };
+                    responseDiv.innerHTML = formatSchemes(schemesData.schemes);
+                    responseDiv.classList.add('show');
+                } else {
+                    throw new Error('No schemes data received');
+                }
+            } catch (error) {
+                console.error('Error fetching schemes:', error);
+                loading.style.display = 'none';
+                if (msgDiv) showMessage(msgDiv, 'Error: ' + error.message, 'error');
+            }
+        }
+
+        function formatSchemes(schemes) {
+            if (!schemes || schemes.length === 0) {
+                return '<p>No schemes available at the moment.</p>';
+            }
+            return `
+                <div class="schemes-list">
+                    ${schemes.map(scheme => `
+                        <div class="scheme-item">
+                            <h4>${scheme.name}</h4>
+                            <p>${scheme.description}</p>
+                            <div class="scheme-details">
+                                <span class="badge">Eligibility: ${scheme.eligibility || 'Check details'}</span>
+                                <a href="${scheme.link || '#'}" target="_blank" class="btn btn-sm btn-outline-primary">Learn More</a>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // ==================== DIAGNOSE FUNCTION ====================
+        async function sendDiagnose() {
+            const fileInput = document.getElementById('diagnose-file');
+            const lang = document.getElementById('diagnose-lang')?.value || 'en';
+            const loading = document.getElementById('diagnose-loading');
+            const responseDiv = document.getElementById('diagnose-response');
+            const msgDiv = document.getElementById('diagnose-message');
+
+            // Reset previous state
+            if (msgDiv) {
+                msgDiv.textContent = '';
+                msgDiv.className = 'message';
+                msgDiv.style.display = 'none';
+            }
+
+            // Validate file input
+            if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                showMessage(msgDiv, 'Please select an image file to diagnose', 'error');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            
+            // Validate file type
+            const validTypes = ['image/jpeg', 'image/png', 'image/jpg'];
+            if (!validTypes.includes(file.type)) {
+                showMessage(msgDiv, 'Please upload a valid image file (JPEG, JPG, or PNG)', 'error');
+                return;
+            }
+
+            // Validate file size (5MB max)
+            const maxSize = 5 * 1024 * 1024; // 5MB
+            if (file.size > maxSize) {
+                showMessage(msgDiv, 'Image size should be less than 5MB', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('lang', lang);
+            
+            // Add crop name if provided
+            const cropInput = document.getElementById('diagnose-crop');
+            if (cropInput && cropInput.value) {
+                formData.append('crop', cropInput.value);
+            }
+
+            // Show loading state
+            if (loading) loading.style.display = 'block';
+            if (responseDiv) {
+                responseDiv.classList.remove('show');
+                responseDiv.textContent = '';
+            }
+
+            try {
+                console.log('Sending request to /api/diagnose');
+                console.log('FormData entries:');
+                for (let pair of formData.entries()) {
+                    console.log(pair[0] + ': ', pair[1]);
+                }
+                
+                const response = await fetch('/api/diagnose', {
+                    method: 'POST',
+                    body: formData,
+                    // Don't set Content-Type header when using FormData, let the browser set it with the correct boundary
+                });
+                
+                console.log('Received response, status:', response.status);
+                
+                // First check if the response is OK
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    let errorData = {};
+                    try {
+                        errorData = errorText ? JSON.parse(errorText) : {};
+                    } catch (e) {
+                        console.error('Error parsing error response:', e);
+                    }
+                    throw new Error(errorData.error || `Server responded with status: ${response.status}`);
+                }
+
+                // If response is OK, get the response as JSON
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                // Get the response div again in case it was lost
+                const responseDiv = document.getElementById('diagnose-response');
+                if (responseDiv) {
+                    const formattedDiagnosis = formatDiagnosis(data);
+                    console.log('Formatted diagnosis:', formattedDiagnosis);
+                    responseDiv.innerHTML = formattedDiagnosis;
+                    responseDiv.style.display = 'block';
+                    responseDiv.classList.add('show');
+                    
+                    // Scroll to the response
+                    responseDiv.scrollIntoView({ behavior: 'smooth' });
+                    
+                    // Show success message
+                    if (msgDiv) {
+                        showMessage(msgDiv, 'Diagnosis completed successfully!', 'success');
+                    }
+                }
+            } catch (error) {
+                console.error('Diagnosis error:', error);
+                showMessage(msgDiv, 'Error: ' + (error.message || 'Failed to process diagnosis'), 'error');
+            } finally {
+                if (loading) loading.style.display = 'none';
+            }
+        }
+
+        function formatDiagnosis(data) {
+            if (!data) return '<p>No diagnosis available.</p>';
+            
+            // If data is a string, return it as is (already formatted)
+            if (typeof data === 'string') {
+                return data;
+            }
+            
+            // If data has a diagnosis field and it's a string, use that
+            if (data.diagnosis && typeof data.diagnosis === 'string') {
+                // Convert markdown-style formatting to HTML
+                let formatted = data.diagnosis
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')  // **text** to <strong>text</strong>
+                    .replace(/\n/g, '<br>');  // Newlines to <br>
+                return `<div class="diagnosis-result">${formatted}</div>`;
+            }
+            
+            // Fallback to the original format if the data is in the expected structure
+            let result = `
+                <div class="diagnosis-result">
+                    <h3>${data.disease || 'Disease Detected'}</h3>
+                    <p><strong>Confidence:</strong> ${data.confidence || 'N/A'}%</p>
+                    <div class="treatment">
+                        <h4>Treatment:</h4>
+                        <p>${data.treatment || 'No treatment information available.'}</p>
+                    </div>`;
+            
+            if (data.prevention) {
+                result += `
+                    <div class="prevention">
+                        <h4>Prevention:</h4>
+                        <p>${data.prevention}</p>
+                    </div>`;
+            }
+            
+            result += '\n                </div>';
+                
+            return result;
+        }
+
+        // Make sure showMessage is available globally if it's not already
+        // Function to open eligibility checker modal
+        function openEligibilityChecker() {
+            openModal('eligibility-modal');
+        }
+
+        if (typeof showMessage === 'undefined') {
+            function showMessage(element, message, type = 'info') {
+                if (!element) return;
+                element.textContent = message;
+                element.className = type;
+                element.style.display = 'block';
+                setTimeout(() => {
+                    element.style.display = 'none';
+                }, 5000);
+            }
+        }
+        
+        // Toggle sidebar function
+        function toggleSidebar() {
+            const container = document.querySelector('.container-main');
+            container.classList.toggle('sidebar-collapsed');
+        }
+        
+        // Theme switching function
+        function setTheme(theme) {
+            const body = document.body;
+            if (theme === 'dark') {
+                body.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            } else {
+                body.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            }
+        }
+        
+        // Initialize theme on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark');
+            }
+        });
+    </script>
     <style>
+        /* Market Prices Table Styles */
+        .market-prices-container {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+
+        .market-prices-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.9rem;
+        }
+
+        .market-prices-table th {
+            background-color: #f8f9fa;
+            color: #495057;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+            padding: 12px 16px;
+            border-bottom: 2px solid #e9ecef;
+            white-space: nowrap;
+        }
+
+        .market-prices-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e9ecef;
+            vertical-align: middle;
+        }
+
+        .market-prices-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .market-prices-table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .market-prices-table .text-end {
+            text-align: right;
+        }
+
+        .price-up {
+            color: #28a745;
+        }
+
+        .price-down {
+            color: #dc3545;
+        }
+
+        .price-same {
+            color: #6c757d;
+        }
+
+        .price-change {
+            font-size: 0.8rem;
+            margin-left: 4px;
+        }
+
+        .market-prices-table .commodity-name {
+            font-weight: 500;
+            color: #212529;
+        }
+
+        .market-prices-table .market-name {
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        .market-prices-table .date {
+            color: #6c757d;
+            font-size: 0.85rem;
+        }
+
+        @media (max-width: 768px) {
+            .market-prices-table {
+                display: block;
+                overflow-x: auto;
+                white-space: nowrap;
+            }
+        }
+
         :root {
-            --bg-gradient: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 50%, #fdf2f8 100%);
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             --sidebar-gradient: linear-gradient(200deg, #4f46e5 0%, #7c3aed 50%, #ec4899 100%);
-            --card-bg: rgba(255, 255, 255, 0.75);
-            --card-border: rgba(255, 255, 255, 0.6);
-            --text-color: #111827;
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --card-border: rgba(255, 255, 255, 0.7);
+            --text-color: #1a1a1a;
             --muted-text: #6b7280;
             --brand: #6d28d9;
             --brand-2: #4f46e5;
             --accent: #22c55e;
             --shadow-1: 0 10px 30px rgba(17, 24, 39, 0.08);
             --shadow-2: 0 20px 60px rgba(17, 24, 39, 0.12);
-            --glass-blur: saturate(180%) blur(10px);
+            --glass-blur: saturate(180%) blur(20px);
+            --glow-primary: rgba(109, 40, 217, 0.15);
+            --glow-secondary: rgba(79, 70, 229, 0.15);
         }
         .dark {
-            --bg-gradient: radial-gradient(1200px 600px at 10% -10%, #1f2937 0%, #0b1020 60%, #0a0f1c 100%);
+            --bg-gradient: radial-gradient(ellipse at top, #1e293b 0%, #0f172a 40%, #020617 100%);
             --sidebar-gradient: linear-gradient(200deg, #1d4ed8 0%, #7c3aed 50%, #db2777 100%);
-            --card-bg: rgba(17, 24, 39, 0.55);
-            --card-border: rgba(255, 255, 255, 0.08);
-            --text-color: #e5e7eb;
+            --card-bg: rgba(30, 41, 59, 0.65);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-color: #f1f5f9;
             --muted-text: #94a3b8;
             --brand: #8b5cf6;
             --brand-2: #60a5fa;
             --accent: #22c55e;
-            --shadow-1: 0 10px 30px rgba(0, 0, 0, 0.35);
-            --shadow-2: 0 25px 70px rgba(0, 0, 0, 0.45);
+            --shadow-1: 0 10px 30px rgba(0, 0, 0, 0.4);
+            --shadow-2: 0 25px 70px rgba(0, 0, 0, 0.6);
+            --glow-primary: rgba(139, 92, 246, 0.2);
+            --glow-secondary: rgba(96, 165, 250, 0.2);
         }
         * {
             margin: 0;
@@ -41,11 +716,73 @@
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             background: var(--bg-gradient);
+            background-attachment: fixed;
             min-height: 100vh;
             color: var(--text-color);
-            transition: background 0.6s ease, color 0.3s ease;
+            transition: background 0.8s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s ease;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        /* Animated background gradient */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                45deg,
+                transparent 30%,
+                rgba(109, 40, 217, 0.03) 50%,
+                transparent 70%
+            );
+            animation: backgroundShift 20s ease-in-out infinite;
+            z-index: -2;
+            pointer-events: none;
+        }
+        
+        @keyframes backgroundShift {
+            0%, 100% { transform: translateX(-10%) translateY(-10%); }
+            50% { transform: translateX(10%) translateY(10%); }
+        }
+        
+        /* Ambient glow elements */
+        .glow-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.4;
+            pointer-events: none;
+            z-index: -1;
+            animation: float 20s ease-in-out infinite;
+        }
+        
+        .glow-orb-1 {
+            width: 400px;
+            height: 400px;
+            background: var(--glow-primary);
+            top: -200px;
+            right: -200px;
+            animation-delay: 0s;
+        }
+        
+        .glow-orb-2 {
+            width: 300px;
+            height: 300px;
+            background: var(--glow-secondary);
+            bottom: -150px;
+            left: -150px;
+            animation-delay: 10s;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -30px) scale(1.1); }
+            66% { transform: translate(-20px, 20px) scale(0.9); }
         }
 
         .container-main {
@@ -66,7 +803,27 @@
             box-shadow: var(--shadow-2);
             z-index: 100;
             transform: translateX(0);
-            transition: transform .3s ease;
+            transition: transform .3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .sidebar::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                transparent 50%
+            );
+            pointer-events: none;
         }
 
         .sidebar-header {
@@ -95,30 +852,96 @@
         }
 
         .sidebar-item {
-            padding: 12px 16px;
-            border-radius: 8px;
+            padding: 14px 18px;
+            border-radius: 12px;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             font-weight: 500;
             border-left: 3px solid transparent;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+        
+        .sidebar-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(255, 255, 255, 0.05),
+                transparent
+            );
+            transform: translateX(-100%);
+            transition: transform 0.6s;
+        }
+        
+        .sidebar-item:hover::before {
+            transform: translateX(100%);
         }
 
         .sidebar-item:hover,
         .sidebar-item.active {
-            background: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.15);
             border-left-color: #4ade80;
-            transform: translateX(5px);
+            transform: translateX(8px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(74, 222, 128, 0.2);
+        }
+        
+        .sidebar-item.active {
+            background: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 30px rgba(74, 222, 128, 0.3);
         }
 
         /* Language & Voice Section */
         .sidebar-section {
             padding: 15px;
             border-top: 1px solid rgba(255, 255, 255, 0.2);
-            margin-top: 20px;
+            margin-top: auto;
         }
 
         .language-selector {
-            margin-bottom: 20px;
+            margin-bottom: 10px;
+            position: relative;
+            cursor: pointer;
+        }
+        
+        .language-selector .language-dropdown {
+            display: none;
+            position: absolute;
+            left: 100%;
+            top: 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            min-width: 180px;
+            z-index: 1000;
+            overflow: hidden;
+            margin-left: 10px;
+        }
+        
+        .language-selector:hover .language-dropdown {
+            display: block;
+        }
+        
+        .language-option {
+            padding: 10px 15px;
+            color: #333;
+            transition: background-color 0.2s;
+            white-space: nowrap;
+        }
+        
+        .language-option:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .language-option.active {
+            background-color: #e8f5e9;
+            font-weight: 500;
         }
 
         .language-selector label {
@@ -166,19 +989,24 @@
             font-size: 14px;
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 8px;
-            transition: all 0.3s;
-        }
 
-        #voiceBtn:hover {
-            opacity: 0.9;
-            transform: translateY(-2px);
-        }
+.language-selector label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    font-size: 13px;
+}
 
-        #voiceBtn.listening {
-            background: #f44336 !important;
-            animation: pulse 1.5s infinite !important;
+.language-selector select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 5px;
+    font-size: 14px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #333;
+    transition: border-color 0.3s;
+}
         }
 
         @keyframes pulse {
@@ -235,8 +1063,7 @@
         }
 
         .sidebar-footer {
-            margin-top: 20px;
-            padding-top: 20px;
+            padding: 15px;
             border-top: 1px solid rgba(255, 255, 255, 0.2);
         }
 
@@ -285,9 +1112,131 @@
             transform: scale(1.02);
         }
 
+        /* Enhanced Weather Widget */
+        .weather-widget {
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #4b6cb7, #182848);
+            color: white;
+            border: none;
+        }
+        
+        .weather-widget::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                transparent 50%
+            );
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .weather-widget:hover::before {
+            opacity: 1;
+        }
+        
+        .weather-widget:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: var(--shadow-2), 0 0 30px rgba(75, 108, 183, 0.3);
+        }
+        
+        .weather-widget .card-icon {
+            display: none; /* Hide the default card icon */
+        }
+        
+        .weather-widget h3,
+        .weather-widget p {
+            color: white;
+            margin: 0;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .weather-widget h3 {
+            font-size: 1.6rem;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        .weather-widget-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .weather-icon {
+            font-size: 3.2rem;
+            margin-right: 15px;
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.2));
+            transition: transform 0.3s;
+        }
+        
+        .weather-widget:hover .weather-icon {
+            transform: scale(1.1) rotate(5deg);
+        }
+        
+        .weather-details {
+            flex: 1;
+        }
+        
+        .weather-location {
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .weather-temp {
+            font-size: 2rem;
+            font-weight: 700;
+            line-height: 1;
+            margin: 8px 0;
+        }
+        
+        .weather-condition {
+            font-size: 0.95rem;
+            opacity: 0.95;
+            font-weight: 400;
+        }
+        
+        .weather-more {
+            margin-top: 12px;
+            font-size: 0.9em;
+            color: rgba(255, 255, 255, 0.9) !important;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.15);
+            position: relative;
+            z-index: 1;
+        }
+        
+        .weather-more i {
+            margin-left: 6px;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .weather-widget:hover .weather-more i {
+            transform: translateX(4px);
+        }
+        
         .main-content {
             margin-left: 280px;
-            padding: 40px;
+            padding: 20px 40px 40px 40px;
             width: calc(100% - 280px);
             min-height: 100vh;
             transition: margin-left .3s ease, width .3s ease;
@@ -322,23 +1271,42 @@
             -webkit-backdrop-filter: var(--glass-blur);
             backdrop-filter: var(--glass-blur);
             border: 1px solid var(--card-border);
-            padding: 30px;
-            border-radius: 18px;
+            border-radius: 20px;
+            padding: 20px 30px;
             margin-bottom: 30px;
             box-shadow: var(--shadow-1);
             display: flex;
             justify-content: space-between;
             align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                transparent 50%
+            );
+            pointer-events: none;
         }
 
         .header h1 {
-            font-size: 2.3rem;
+            font-size: 2.5rem;
             background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
             margin: 0;
-            letter-spacing: 0.3px;
+            letter-spacing: -0.02em;
+            font-weight: 700;
+            position: relative;
         }
         .theme-toggle {
             display: inline-flex;
@@ -374,36 +1342,107 @@
             -webkit-backdrop-filter: var(--glass-blur);
             backdrop-filter: var(--glass-blur);
             border: 1px solid var(--card-border);
-            border-radius: 18px;
-            padding: 28px;
+            border-radius: 20px;
+            padding: 32px;
             box-shadow: var(--shadow-1);
             cursor: pointer;
-            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color .25s ease;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
             border-top: 4px solid transparent;
+            position: relative;
+            overflow: hidden;
+            animation: cardEntrance 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            opacity: 0;
+            transform: translateY(30px);
         }
+        
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                transparent 50%
+            );
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        
+        .card:hover::before {
+            opacity: 1;
+        }
+        
+        @keyframes cardEntrance {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* Staggered entrance animations */
+        .content-grid .card:nth-child(1) { animation-delay: 0.1s; }
+        .content-grid .card:nth-child(2) { animation-delay: 0.2s; }
+        .content-grid .card:nth-child(3) { animation-delay: 0.3s; }
+        .content-grid .card:nth-child(4) { animation-delay: 0.4s; }
+        .content-grid .card:nth-child(5) { animation-delay: 0.5s; }
+        .content-grid .card:nth-child(6) { animation-delay: 0.6s; }
+        .content-grid .card:nth-child(7) { animation-delay: 0.7s; }
+        .content-grid .card:nth-child(8) { animation-delay: 0.8s; }
 
         .card:hover {
-            transform: translateY(-6px) scale(1.01);
-            box-shadow: var(--shadow-2);
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: var(--shadow-2), 0 0 40px var(--glow-primary);
             border-top-color: var(--brand);
+            background: rgba(255, 255, 255, 0.95);
+        }
+        
+        .dark .card:hover {
+            background: rgba(30, 41, 59, 0.8);
         }
 
         .card-icon {
-            font-size: 2.5rem;
-            margin-bottom: 15px;
-            display: inline-block;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .card-icon img {
+            width: 85px;
+            height: 85px;
+            object-fit: contain;
+            transition: transform 0.3s ease;
+            display: block;
+        }
+        
+        .card:hover .card-icon img {
+            transform: scale(1.08);
         }
 
         .card h3 {
-            font-size: 1.2rem;
-            margin-bottom: 8px;
+            font-size: 1.3rem;
+            margin-bottom: 12px;
             color: var(--text-color);
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            transition: color 0.3s;
+        }
+        
+        .card:hover h3 {
+            color: var(--brand);
         }
 
         .card p {
             color: var(--muted-text);
             font-size: 0.95rem;
-            line-height: 1.6;
+            line-height: 1.7;
+            font-weight: 400;
+            letter-spacing: 0.01em;
         }
 
         .modal {
@@ -430,12 +1469,40 @@
             backdrop-filter: var(--glass-blur);
             border: 1px solid var(--card-border);
             margin: 5% auto;
-            padding: 30px;
-            border-radius: 18px;
+            padding: 35px;
+            border-radius: 24px;
             width: 90%;
             max-width: 600px;
             box-shadow: var(--shadow-2);
-            animation: slideUp 0.3s;
+            animation: modalSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .modal-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                transparent 50%
+            );
+            pointer-events: none;
+        }
+        
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(50px) scale(0.95);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
         }
 
         @keyframes slideUp {
@@ -474,6 +1541,7 @@
             font-weight: 600;
         }
 
+        /* Enhanced form styling */
         input[type="text"],
         input[type="password"],
         input[type="email"],
@@ -482,20 +1550,38 @@
         select,
         textarea {
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e0e0e0;
-            border-radius: 8px;
+            padding: 14px 16px;
+            border: 2px solid var(--card-border);
+            border-radius: 12px;
             font-size: 1rem;
             font-family: inherit;
-            transition: all 0.3s;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(255, 255, 255, 0.8);
+            color: var(--text-color);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
         }
 
         input:focus,
         select:focus,
         textarea:focus {
             outline: none;
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            border-color: var(--brand);
+            box-shadow: 0 0 0 4px var(--glow-primary), var(--shadow-1);
+            background: rgba(255, 255, 255, 0.95);
+        }
+        
+        .dark input,
+        .dark select,
+        .dark textarea {
+            background: rgba(30, 41, 59, 0.8);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .dark input:focus,
+        .dark select:focus,
+        .dark textarea:focus {
+            background: rgba(30, 41, 59, 0.95);
         }
 
         textarea {
@@ -510,27 +1596,50 @@
         }
 
         .btn {
-            padding: 12px 22px;
+            padding: 14px 24px;
             border: 1px solid var(--card-border);
-            border-radius: 10px;
+            border-radius: 12px;
             font-size: 0.98rem;
             font-weight: 600;
             cursor: pointer;
-            transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             flex: 1;
             -webkit-backdrop-filter: var(--glass-blur);
             backdrop-filter: var(--glass-blur);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(255, 255, 255, 0.2),
+                transparent
+            );
+            transition: left 0.5s;
+        }
+        
+        .btn:hover::before {
+            left: 100%;
         }
 
         .btn-primary {
             background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
             color: white;
             box-shadow: var(--shadow-1);
+            border: none;
         }
 
         .btn-primary:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-2);
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: var(--shadow-2), 0 0 20px var(--glow-primary);
         }
 
         .btn-secondary {
@@ -547,71 +1656,113 @@
             cursor: not-allowed;
         }
 
+        /* Enhanced message styling */
         .message {
-            padding: 15px;
-            border-radius: 8px;
+            padding: 16px 20px;
+            border-radius: 12px;
             margin-bottom: 20px;
             display: none;
             font-weight: 500;
+            border: 1px solid;
+            position: relative;
+            overflow: hidden;
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+        }
+        
+        .message::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                transparent 50%
+            );
+            pointer-events: none;
         }
 
         .message.success {
-            background: rgba(16, 185, 129, 0.12);
+            background: rgba(16, 185, 129, 0.15);
             color: #065f46;
-            border: 1px solid rgba(16, 185, 129, 0.35);
+            border-color: rgba(16, 185, 129, 0.4);
             display: block;
         }
 
         .message.error {
-            background: rgba(244, 63, 94, 0.12);
+            background: rgba(244, 63, 94, 0.15);
             color: #7f1d1d;
-            border: 1px solid rgba(244, 63, 94, 0.35);
+            border-color: rgba(244, 63, 94, 0.4);
             display: block;
         }
 
         .message.info {
-            background: rgba(59, 130, 246, 0.12);
+            background: rgba(59, 130, 246, 0.15);
             color: #1e40af;
-            border: 1px solid rgba(59, 130, 246, 0.35);
+            border-color: rgba(59, 130, 246, 0.4);
             display: block;
         }
 
+        /* Enhanced loading spinner */
         .loading {
             text-align: center;
-            padding: 20px;
-            color: #667eea;
+            padding: 24px;
+            color: var(--brand);
             display: none;
             font-weight: 600;
         }
 
         .spinner {
-            border: 3px solid #f3f3f3;
-            border-top: 3px solid #667eea;
+            border: 3px solid var(--card-border);
+            border-top: 3px solid var(--brand);
             border-radius: 50%;
-            width: 30px;
-            height: 30px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 10px;
+            width: 36px;
+            height: 36px;
+            animation: modernSpin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            margin: 0 auto 12px;
+            box-shadow: 0 0 20px var(--glow-primary);
         }
 
-        @keyframes spin {
+        @keyframes modernSpin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
 
+        /* Enhanced response box */
         .response-box {
-            background: rgba(255,255,255,0.65);
+            background: rgba(255,255,255,0.8);
             -webkit-backdrop-filter: var(--glass-blur);
             backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--card-border);
             border-left: 4px solid var(--brand);
-            padding: 20px;
-            border-radius: 12px;
+            padding: 24px;
+            border-radius: 16px;
             margin-top: 20px;
             white-space: pre-wrap;
             word-wrap: break-word;
             max-height: 300px;
             overflow-y: auto;
             display: none;
+            box-shadow: var(--shadow-1);
+            position: relative;
+        }
+        
+        .response-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                transparent 50%
+            );
+            pointer-events: none;
         }
 
         .response-box.show {
@@ -712,31 +1863,64 @@
             font-weight: normal;
         }
 
-        /* Notification styles */
+        /* Enhanced Notification Styles */
         .notification {
             position: fixed;
             top: 20px;
             right: 20px;
-            padding: 15px 20px;
-            border-radius: 5px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 16px 24px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-2), 0 0 30px rgba(0, 0, 0, 0.1);
             z-index: 10000;
-            animation: slideIn 0.3s ease;
+            animation: notificationSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-weight: 500;
+            max-width: 400px;
         }
         
-        .notification-success { background: #4CAF50; color: white; }
-        .notification-error { background: #f44336; color: white; }
-        .notification-info { background: #2196F3; color: white; }
-        .notification-warning { background: #ff9800; color: white; }
-        
-        @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
+        .notification-success { 
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.9)); 
+            color: white;
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+        .notification-error { 
+            background: linear-gradient(135deg, rgba(244, 63, 94, 0.9), rgba(220, 38, 38, 0.9)); 
+            color: white;
+            border-color: rgba(244, 63, 94, 0.3);
+        }
+        .notification-info { 
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.9), rgba(37, 99, 235, 0.9)); 
+            color: white;
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+        .notification-warning { 
+            background: linear-gradient(135deg, rgba(251, 146, 60, 0.9), rgba(245, 124, 0, 0.9)); 
+            color: white;
+            border-color: rgba(251, 146, 60, 0.3);
         }
         
-        @keyframes slideOut {
-            from { transform: translateX(0); opacity: 1; }
-            to { transform: translateX(100%); opacity: 0; }
+        @keyframes notificationSlideIn {
+            from { 
+                transform: translateX(100%) translateY(-20px); 
+                opacity: 0; 
+            }
+            to { 
+                transform: translateX(0) translateY(0); 
+                opacity: 1; 
+            }
+        }
+        
+        @keyframes notificationSlideOut {
+            from { 
+                transform: translateX(0) translateY(0); 
+                opacity: 1; 
+            }
+            to { 
+                transform: translateX(100%) translateY(-20px); 
+                opacity: 0; 
+            }
         }
 
         @media (max-width: 768px) {
@@ -749,17 +1933,19 @@
 
             .main-content {
                 margin-left: 0;
-                padding: 20px;
+                padding: 15px;
                 width: 100%;
             }
 
             .content-grid {
                 grid-template-columns: 1fr;
+                gap: 20px;
             }
 
             .header {
                 flex-direction: column;
                 text-align: center;
+                padding: 15px 20px;
             }
 
             .header h1 {
@@ -769,6 +1955,7 @@
             .modal-content {
                 width: 95%;
                 margin: 30% auto;
+                padding: 25px;
             }
 
             .price-details {
@@ -794,6 +1981,29 @@
             .language-selector {
                 margin-bottom: 15px !important;
             }
+            
+            .card {
+                padding: 24px;
+            }
+            
+            .glow-orb {
+                display: none;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 1.5rem;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+            
+            .card-icon img {
+                width: 70px;
+                height: 70px;
+            }
         }
 
         .scrollbar-hide::-webkit-scrollbar {
@@ -807,6 +2017,10 @@
     </style>
 </head>
 <body>
+    <!-- Ambient Glow Elements -->
+    <div class="glow-orb glow-orb-1"></div>
+    <div class="glow-orb glow-orb-2"></div>
+    
     <div class="container-main">
         <!-- Sidebar -->
         <div class="sidebar">
@@ -821,8 +2035,26 @@
                 <div class="sidebar-item" data-translate="market" onclick="openModal('market-modal')">📊 Market Prices</div>
                 <div class="sidebar-item" onclick="openModal('alerts-modal')">🔔 Price Alerts</div>
                 <div class="sidebar-item" data-translate="schemes" onclick="openModal('schemes-modal')">🏛️ Gov. Schemes</div>
+                <div class="sidebar-item" onclick="openEligibilityChecker()">
+                    <i class="fas fa-clipboard-check"></i>
+                    <span>Eligibility Checker</span>
+                </div>
                 <div class="sidebar-item" onclick="openModal('notifications-modal')">📬 Notifications</div>
                 <div class="sidebar-item" onclick="openModal('subscribe-modal')">📢 Subscribe</div>
+                <div class="sidebar-item" onclick="openModal('id-verification-modal')">
+                    <i class="fas fa-id-card"></i>
+                    <span>ID Verification</span>
+                </div>
+                                <div class="user-info" style="margin: 10px 16px; padding: 10px; background: rgba(255, 255, 255, 0.1); border-radius: 8px;">
+                    <div class="user-name" style="font-weight: 600; color: #fff;">{{ user.name }}</div>
+                    <div class="user-phone" style="font-size: 0.85em; color: rgba(255, 255, 255, 0.8);">
+                        {% if user.phone != 'guest' %}{{ user.phone }}{% else %}Guest Mode{% endif %}
+                    </div>
+                </div>
+                <div class="sidebar-item" onclick="logout()" style="margin-top: 10px; color: #e74c3c;">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </div>
             </div>
 
             <!-- Language & Voice Assistant Section -->
@@ -846,9 +2078,9 @@
                     <select id="contentLangSelect" onchange="handleContentLangChange(this.value)">
                         <option value="auto">Auto-detect</option>
                         <option value="en">English</option>
-                        <option value="hi">Hindi (हिंदी)</option>
-                        <option value="ta">Tamil (தமிழ்)</option>
-                        <option value="te">Telugu (తెలుగు)</option>
+                        <option value="hi">Hindi</option>
+                        <option value="ta">Tamil</option>
+                        <option value="te">Telugu</option>
                         <option value="kn">Kannada (ಕನ್ನಡ)</option>
                         <option value="ml">Malayalam (മലയാളം)</option>
                         <option value="bn">Bengali (বাংলা)</option>
@@ -894,13 +2126,7 @@
             </div>
 
             <div class="sidebar-footer">
-                <div class="user-info">
-                    <div class="user-name" id="sidebar-user-name">{{ user.name }}</div>
-                    <div class="user-phone" id="sidebar-user-phone">
-                        {% if user.phone != 'guest' %}{{ user.phone }}{% else %}Guest Mode{% endif %}
-                    </div>
-                </div>
-                <button class="logout-btn" data-translate="logout" onclick="logout()">🚪 Logout</button>
+                <!-- User info moved to above logout button -->
             </div>
         </div>
 
@@ -922,39 +2148,44 @@
             <!-- Content Grid -->
             <div class="content-grid">
                 <div class="card" onclick="openModal('chat-modal')">
-                    <div class="card-icon">💬</div>
+                    <div class="card-icon"><img src="/static/icons/chatbot.png" alt="Chat Assistant"></div>
                     <h3 data-translate="chat">Chat Assistant</h3>
                     <p>Ask farming questions in any language and get AI-powered answers</p>
                 </div>
 
                 <div class="card" onclick="openModal('diagnose-modal')">
-                    <div class="card-icon">🔬</div>
+                    <div class="card-icon"><img src="/static/icons/crop.png" alt="Crop Diagnosis"></div>
                     <h3 data-translate="diagnose">Crop Diagnosis</h3>
                     <p>Upload crop images to diagnose diseases and get treatment advice</p>
                 </div>
 
                 <div class="card" onclick="openModal('market-modal')">
-                    <div class="card-icon">📊</div>
+                    <div class="card-icon"><img src="/static/icons/market.png" alt="Market Prices"></div>
                     <h3 data-translate="market">Market Prices</h3>
                     <p>Get real-time commodity prices from Agmarknet database</p>
                 </div>
 
                 <div class="card" onclick="openModal('alerts-modal')">
-                    <div class="card-icon">🔔</div>
+                    <div class="card-icon"><img src="/static/icons/alert.png" alt="Price Alerts"></div>
                     <h3>Price Alerts</h3>
                     <p>Set price targets and get notifications when prices change</p>
                 </div>
 
                 <div class="card" onclick="openModal('schemes-modal')">
-                    <div class="card-icon">🏛️</div>
+                    <div class="card-icon"><img src="/static/icons/govt.png" alt="Government Schemes"></div>
                     <h3 data-translate="schemes">Government Schemes</h3>
                     <p>Information about agricultural subsidies and government programs</p>
                 </div>
 
                 <div class="card" onclick="openModal('notifications-modal')">
-                    <div class="card-icon">📬</div>
+                    <div class="card-icon"><img src="/static/icons/alert.png" alt="Notifications"></div>
                     <h3>Notifications</h3>
                     <p>View all Notifications</p>
+                </div>
+
+                <!-- Weather Widget -->
+                <div class="card" id="weather-card">
+                    <!-- Weather content will be dynamically inserted here by weather.js -->
                 </div>
             </div>
         </div>
@@ -1031,68 +2262,268 @@
         </div>
     </div>
 
-    <!-- Market Prices Modal -->
-    <div id="market-modal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeModal('market-modal')">&times;</span>
-            <h2>📊 Market Prices</h2>
-            <div id="market-message" class="message"></div>
-            <div class="form-group">
-                <label data-translate="commodity">Commodity *</label>
-                <input type="text" id="market-commodity" placeholder="e.g., wheat, rice, maize" required>
+<!-- Market Prices Modal -->
+<div id="market-modal" class="modal">
+    <div class="modal-content" style="max-width: 900px; width: 95%;">
+        <span class="close" onclick="closeModal('market-modal')">&times;</span>
+        <h2><i class="fas fa-chart-line me-2"></i> Market Prices</h2>
+        <div id="market-message" class="message"></div>
+        
+        <div class="row mb-3">
+            <div class="col-md-3 mb-2">
+                <label for="commodity-select" class="form-label">Commodity</label>
+                <select id="commodity-select" class="form-select">
+                    <option value="wheat">Wheat</option>
+                    <option value="rice">Rice</option>
+                    <option value="maize">Maize</option>
+                    <option value="onion">Onion</option>
+                    <option value="potato">Potato</option>
+                    <option value="tomato">Tomato</option>
+                </select>
             </div>
-            <div class="form-group">
-                <label data-translate="state">State (optional)</label>
-                <input type="text" id="market-state" placeholder="e.g., Punjab, Haryana">
+            <div class="col-md-3 mb-2">
+                <label for="state-select" class="form-label">State</label>
+                <select id="state-select" class="form-select">
+                    <option value="">All States</option>
+                    <option value="Karnataka">Karnataka</option>
+                    <option value="Maharashtra">Maharashtra</option>
+                    <option value="Andhra Pradesh">Andhra Pradesh</option>
+                    <option value="Tamil Nadu">Tamil Nadu</option>
+                </select>
             </div>
-            <div class="form-group">
-                <label>Mandi/Market (optional)</label>
-                <input type="text" id="market-mandi" placeholder="e.g., Ludhiana, Amritsar">
+            <div class="col-md-3 mb-2">
+                <label for="market-select" class="form-label">Market</label>
+                <select id="market-select" class="form-select" disabled>
+                    <option value="">All Markets</option>
+                </select>
             </div>
-            <div class="loading" id="market-loading"><div class="spinner"></div>Fetching prices...</div>
-            <div id="market-response" class="scrollbar-hide" style="display:none; max-height: 300px; overflow-y: auto;"></div>
-            <div class="button-group">
-                <button class="btn btn-primary" data-translate="search_prices" onclick="fetchMarketPrices()">Fetch Prices</button>
-                <button class="btn btn-secondary" onclick="closeModal('market-modal')">Close</button>
+            <div class="col-md-3 d-flex align-items-end">
+                <button id="set-price-alert-btn" class="btn btn-warning w-100" onclick="openModal('price-alert-modal')">
+                    <i class="fas fa-bell me-1"></i> Set Price Alert
+                </button>
+            </div>
+        </div>
+        
+        <div class="table-responsive market-prices-container">
+            <table id="market-prices-table" class="market-prices-table">
+                <thead>
+                    <tr>
+                        <th>Market</th>
+                        <th>Commodity</th>
+                        <th>Variety</th>
+                        <th class="text-end">Min Price</th>
+                        <th class="text-end">Max Price</th>
+                        <th class="text-end">Modal Price</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 mb-0">Loading market prices...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="d-flex justify-content-between mt-3">
+            <button id="refresh-prices-btn" class="btn btn-outline-primary">
+                <i class="fas fa-sync-alt me-1"></i> Refresh
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal('market-modal')">
+                <i class="fas fa-times me-1"></i> Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Weather data will be shown in the main card -->
+
+<!-- Price Alert Modal -->
+<div id="price-alert-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal('price-alert-modal')">&times;</span>
+        <h2><i class="fas fa-bell me-2"></i>Set Price Alert</h2>
+        <div id="price-alert-message" class="message"></div>
+        
+        <form id="price-alert-form">
+            <div class="mb-3">
+                <label for="alert-commodity" class="form-label">Commodity</label>
+                <select id="alert-commodity" class="form-select" required>
+                    <option value="wheat">Wheat</option>
+                    <option value="rice">Rice</option>
+                    <option value="maize">Maize</option>
+                    <option value="onion">Onion</option>
+                    <option value="potato">Potato</option>
+                    <option value="tomato">Tomato</option>
+                </select>
+            </div>
+            
+            <div class="mb-3">
+                <label for="alert-state" class="form-label">State (Optional)</label>
+                <select id="alert-state" class="form-select">
+                    <option value="">All States</option>
+                    <option value="Karnataka">Karnataka</option>
+                    <option value="Maharashtra">Maharashtra</option>
+                    <option value="Andhra Pradesh">Andhra Pradesh</option>
+                    <option value="Tamil Nadu">Tamil Nadu</option>
+                </select>
+            </div>
+            
+            <div class="mb-3">
+                <label for="alert-type" class="form-label">Alert When Price Is</label>
+                <select id="alert-type" class="form-select" required>
+                    <option value="above">Above</option>
+                    <option value="below">Below</option>
+                </select>
+            </div>
+            
+            <div class="mb-3">
+                <label for="alert-threshold" class="form-label">Price Threshold (₹/Quintal)</label>
+                <div class="input-group">
+                    <span class="input-group-text">₹</span>
+                    <input type="number" class="form-control" id="alert-threshold" min="1" step="1" required>
+                    <span class="input-group-text">/Quintal</span>
+                </div>
+            </div>
+            
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save me-1"></i> Save Alert
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+    <!-- Eligibility Checker Modal -->
+    <div id="eligibility-modal" class="modal">
+        <div class="modal-content" style="max-width: 800px;">
+            <span class="close" onclick="closeModal('eligibility-modal')">&times;</span>
+            <h2><i class="fas fa-clipboard-check me-2"></i>Check Eligibility for Government Schemes</h2>
+            
+            <div id="eligibility-form-container">
+                <form id="eligibility-form" class="needs-validation" novalidate>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label for="farmer-name" class="form-label">Farmer Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="farmer-name" required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="age" class="form-label">Age <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="age" min="18" max="120" required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="state" class="form-label">State <span class="text-danger">*</span></label>
+                            <select class="form-select" id="state" required>
+                                <option value="" selected disabled>Select State</option>
+                                <!-- Will be populated by JavaScript -->
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+                            <select class="form-select" id="category" required>
+                                <option value="" selected disabled>Select Category</option>
+                                <option value="General">General</option>
+                                <option value="OBC">OBC</option>
+                                <option value="SC">SC</option>
+                                <option value="ST">ST</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="farmer-type" class="form-label">Farmer Type <span class="text-danger">*</span></label>
+                            <select class="form-select" id="farmer-type" required>
+                                <option value="" selected disabled>Select Farmer Type</option>
+                                <option value="Small">Small (0-2 hectares)</option>
+                                <option value="Marginal">Marginal (2-4 hectares)</option>
+                                <option value="Medium">Medium (4-10 hectares)</option>
+                                <option value="Large">Large (10+ hectares)</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="land-size" class="form-label">Land Size (in acres) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="land-size" step="0.01" min="0.01" required>
+                                <span class="input-group-text">acres</span>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="income-group" class="form-label">Annual Income <span class="text-danger">*</span></label>
+                            <select class="form-select" id="income-group" required>
+                                <option value="" selected disabled>Select Income Group</option>
+                                <option value="<2.5L">Less than ₹2.5 Lakh</option>
+                                <option value="2.5-5L">₹2.5 Lakh - ₹5 Lakh</option>
+                                <option value=">5L">More than ₹5 Lakh</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="crop-type" class="form-label">Main Crop Type (Optional)</label>
+                            <input type="text" class="form-control" id="crop-type" placeholder="e.g., Rice, Wheat, Cotton">
+                        </div>
+                        
+                        <div class="col-12">
+                            <label class="form-label">Irrigation Type</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="irrigation-type" id="irrigation-rainfed" value="Rainfed" checked>
+                                <label class="form-check-label" for="irrigation-rainfed">
+                                    Rainfed
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="irrigation-type" id="irrigation-irrigated" value="Irrigated">
+                                <label class="form-check-label" for="irrigation-irrigated">
+                                    Irrigated
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="button" class="btn btn-outline-secondary me-md-2" onclick="closeModal('eligibility-modal')">
+                            Cancel
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-search me-1"></i> Check Eligibility
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <div id="eligibility-results" style="display: none;">
+                <!-- Results will be populated by JavaScript -->
             </div>
         </div>
     </div>
-
+    
     <!-- Price Alerts Modal -->
     <div id="alerts-modal" class="modal">
         <div class="modal-content">
             <span class="close" onclick="closeModal('alerts-modal')">&times;</span>
-            <h2>🔔 Price Alert System</h2>
+            <h2><i class="fas fa-bell me-2"></i>My Price Alerts</h2>
             <div id="alerts-message" class="message"></div>
-            <div class="form-group">
-                <label>Commodity</label>
-                <input type="text" id="alert-commodity" placeholder="e.g., wheat" value="wheat">
-            </div>
-            <div class="form-group">
-                <label>State</label>
-                <input type="text" id="alert-state" placeholder="e.g., Punjab">
-            </div>
-            <div class="form-group">
-                <label>Target Price (₹)</label>
-                <input type="number" id="alert-price" placeholder="2000" min="0" value="2000">
-            </div>
-            <div class="form-group">
-                <label>Alert When Price Is:</label>
-                <div class="radio-group">
-                    <div class="radio-item">
-                        <input type="radio" id="alert-above" name="alert-type" value="above" checked>
-                        <label for="alert-above">Above threshold</label>
-                    </div>
-                    <div class="radio-item">
-                        <input type="radio" id="alert-below" name="alert-type" value="below">
-                        <label for="alert-below">Below threshold</label>
-                    </div>
+            <div id="alerts-list" class="mb-3">
+                <div class="text-center text-muted">
+                    <p>No active price alerts. Create one using the "Set Price Alert" button.</p>
                 </div>
             </div>
-            <div class="loading" id="alerts-loading"><div class="spinner"></div>Creating alert...</div>
-            <div class="button-group">
-                <button class="btn btn-primary" onclick="createPriceAlert()">Create Alert</button>
-                <button class="btn btn-secondary" onclick="closeModal('alerts-modal')">Close</button>
+            <div class="d-flex justify-content-between">
+                <button class="btn btn-primary" onclick="closeModal('alerts-modal'); openModal('price-alert-modal')">
+                    <i class="fas fa-plus-circle me-1"></i> New Alert
+                </button>
+                <button class="btn btn-secondary" onclick="closeModal('alerts-modal')">
+                    <i class="fas fa-times me-1"></i> Close
+                </button>
             </div>
         </div>
     </div>
@@ -1156,11 +2587,54 @@
         </div>
     </div>
 
+    {% include 'id_verification_modal.html' %}
+    {% include 'weather_modal.html' %}
+    
     <script>
-        // ============================================
+        // Initialize weather when the modal is opened
+        $('#weather-modal').on('shown.bs.modal', function() {
+            if (typeof initWeather === 'function') {
+                initWeather();
+            }
+        });
+    </script>
+            
+    <div id="missing-fields-container" class="card" style="margin: 15px 0; padding: 20px; background: #fff3cd; border-radius: 8px; display: none; border-left: 4px solid #ffc107;">
+        <div class="d-flex align-items-center mb-2">
+            <i class="fas fa-info-circle me-2" style="font-size: 1.25rem; color: #856404;"></i>
+            <h4 class="mb-0" style="color: #856404;">Additional Information Needed</h4>
+        </div>
+        <p class="mb-2" style="color: #856404;">Please upload the following documents to check for more schemes:</p>
+        <ul id="missing-fields-list" class="missing-fields-list" style="margin-bottom: 0;"></ul>
+    </div>
+            
+    <button id="reset-verification-btn" class="btn btn-secondary" style="margin-top: 15px;">
+        <i class="fas fa-undo"></i> Verify Another Document
+    </button>
+    </div>
+</div>
+</div>
+
+    <!-- Auth Scripts -->
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    
+    <script>
+        // ==================== GLOBAL FUNCTIONS ====================
+
+        // Helper function to show messages in the UI
+        function showMessage(element, message, type = 'info') {
+            if (!element) return;
+            element.textContent = message;
+            element.className = 'message';
+            element.classList.add(type);
+            element.style.display = 'block';
+        }
+
+        // ==================== GLOBAL VARIABLES ========================
+
         // TRANSLATION & VOICE ASSISTANT
         // ============================================
-        
+
         let currentUILang = 'en';
         let currentVoiceLang = 'en-US';
         let recognition = null;
@@ -1262,9 +2736,12 @@
             recognition.onresult = function(event) {
                 const transcript = event.results[0][0].transcript;
                 console.log('Recognized:', transcript);
-                const chatInput = document.getElementById('chat-input');
+                const chatInput = document.querySelector('#chat-modal #chat-input');
                 if (chatInput) {
                     chatInput.value = transcript;
+                    chatInput.focus();
+                } else {
+                    console.warn('Chat input textarea not found in modal');
                 }
                 stopListening();
                 showNotification('Voice recognized: ' + transcript, 'success');
@@ -1325,13 +2802,6 @@
             }
         }
 
-        function toggleVoiceInput() {
-            if (isListening) {
-                stopListening();
-            } else {
-                startListening();
-            }
-        }
 
         function loadVoicesOnce() {
             if (!synthesis) return;
@@ -1420,7 +2890,8 @@
         }
 
         // ==================== MODAL FUNCTIONS ====================
-        function openModal(modalId) {
+        // Make openModal globally available
+        window.openModal = function(modalId) {
             resetModal(modalId);
             document.getElementById(modalId).style.display = 'block';
         }
@@ -1595,471 +3066,175 @@
             if (typeof stopSpeaking === 'function') { stopSpeaking(); }
         }
 
-        // ==================== ALERTS POLLING ====================
-        async function fetchAlertsAndUpdateBadge() {
-            try {
-                const r = await fetch('/api/alerts');
-                const data = await r.json();
-                const unread = data.unread || 0;
-                const badge = document.getElementById('notifBadge');
-                if (badge) {
-                    if (unread > 0) {
-                        badge.textContent = unread;
-                        badge.style.display = 'inline-block';
-                    } else {
-                        badge.style.display = 'none';
-                    }
-                }
-                // If notifications modal is open, render list
-                const notifModal = document.getElementById('notifications-modal');
-                if (notifModal && notifModal.style.display === 'block') {
-                    renderNotificationsList(data.notifications || []);
-                }
-            } catch (e) {
-                // ignore polling errors
-            }
-        }
-
-        let alertsPollTimer = null;
-        function pollAlertsLoop(initialDelay = 0) {
-            if (alertsPollTimer) {
-                clearTimeout(alertsPollTimer);
-                alertsPollTimer = null;
-            }
-            const loop = async () => {
-                // Pause polling when tab is hidden to avoid continuous logs
-                if (!document.hidden) {
-                    await fetchAlertsAndUpdateBadge();
-                }
-                // Poll slower (30s) to reduce backend log noise
-                alertsPollTimer = setTimeout(loop, 30000);
-            };
-            alertsPollTimer = setTimeout(loop, initialDelay);
-        }
-
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) {
-                // Fetch immediately when user returns to the tab
-                fetchAlertsAndUpdateBadge();
-            }
-        });
-
-        function renderNotificationsList(list) {
-            const container = document.getElementById('notifications-message');
-            if (!container) return;
-            if (!list.length) {
-                container.className = 'message info';
-                container.textContent = 'No notifications yet';
-                container.style.display = 'block';
-                return;
-            }
-            container.style.display = 'none';
-            const target = document.getElementById('notifications-list');
-            if (!target) return;
-            let html = '';
-            list.forEach(n => {
-                html += `
-                    <div class="price-card" data-id="${n.id}">
-                        <div class="price-title" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                            <span>${n.title}</span>
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <span style="font-size:0.8rem; color:#64748b;">${new Date(n.created_at).toLocaleString()}</span>
-                                <button class="btn btn-secondary" style="flex:none;padding:6px 10px;" onclick="deleteNotification('${n.id}')">✖</button>
-                            </div>
-                        </div>
-                        <div>${n.message}</div>
-                    </div>
-                `;
-            });
-            target.innerHTML = html;
-        }
-
-        async function deleteNotification(id) {
-            try {
-                const r = await fetch(`/api/alerts/${id}`, { method: 'DELETE' });
-                const data = await r.json();
-                if (data.success && data.deleted) {
-                    // Remove from DOM and refresh badge count
-                    const card = document.querySelector(`.price-card[data-id="${id}"]`);
-                    if (card) card.remove();
-                    fetchAlertsAndUpdateBadge();
-                }
-            } catch (e) {}
-        }
-
-        async function markAllNotificationsRead() {
-            try {
-                await fetch('/api/alerts/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
-                fetchAlertsAndUpdateBadge();
-            } catch (e) {}
-        }
-
-        // ==================== CROP DIAGNOSIS ====================
-        async function sendDiagnose() {
-            const file = document.getElementById('diagnose-file').files[0];
-            const crop = document.getElementById('diagnose-crop').value;
-            const lang = document.getElementById('diagnose-lang').value;
-            const msgDiv = document.getElementById('diagnose-message');
-            const loading = document.getElementById('diagnose-loading');
-            const responseDiv = document.getElementById('diagnose-response');
-
-            if (!file) {
-                showMessage(msgDiv, 'Please select an image', 'error');
-                return;
-            }
-
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('crop', crop);
-            formData.append('lang', lang);
-
-            loading.style.display = 'block';
-            responseDiv.classList.remove('show');
-            msgDiv.style.display = 'none';
-
-            try {
-                const response = await fetch('/api/diagnose', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const data = await response.json();
-                loading.style.display = 'none';
-
-                if (response.ok) {
-                    responseDiv.textContent = data.diagnosis;
-                    responseDiv.classList.add('show');
-                    document.getElementById('diagnose-file').value = '';
-                    document.getElementById('diagnose-preview').style.display = 'none';
-                } else {
-                    showMessage(msgDiv, data.error || 'Diagnosis failed', 'error');
-                }
-            } catch (err) {
-                loading.style.display = 'none';
-                showMessage(msgDiv, 'Error: ' + err.message, 'error');
-            }
-        }
-
         // ==================== MARKET PRICES ====================
-        async function fetchMarketPrices() {
+        // ==================== MARKET PRICES FUNCTIONALITY ====================
+        window.fetchMarketPrices = async function() {
+            console.log('fetchMarketPrices function called');
+            
+            // Get input values
             const commodity = document.getElementById('market-commodity').value.trim();
             const state = document.getElementById('market-state').value.trim();
             const mandi = document.getElementById('market-mandi').value.trim();
-            const msgDiv = document.getElementById('market-message');
             const loading = document.getElementById('market-loading');
             const responseDiv = document.getElementById('market-response');
-
-            if (!commodity) {
-                showMessage(msgDiv, 'Please enter commodity name', 'error');
+            
+            console.log('Input values:', { commodity, state, mandi });
+            
+            if (!loading || !responseDiv) {
+                const errorMsg = 'Required elements not found. Loading: ' + (loading ? 'found' : 'not found') + 
+                               ', Response Div: ' + (responseDiv ? 'found' : 'not found');
+                console.error(errorMsg);
                 return;
             }
-
-            loading.style.display = 'block';
+            
+            // Show loading state
+            loading.style.display = 'flex';
             responseDiv.style.display = 'none';
-            msgDiv.style.display = 'none';
-
+            
             try {
-                const params = new URLSearchParams({ commodity });
+                // Build query parameters
+                const params = new URLSearchParams();
+                if (commodity) params.append('commodity', commodity);
                 if (state) params.append('state', state);
                 if (mandi) params.append('mandi', mandi);
-
-                const response = await fetch(`/api/market-prices?${params}`);
-                const data = await response.json();
-                loading.style.display = 'none';
-
-                if (response.ok) {
-                    if (!data.records || data.records.length === 0) {
-                        showMessage(msgDiv, 'No records found for this commodity', 'info');
-                        return;
+                params.append('force_refresh', 'false');
+                
+                const url = `/market-prices?${params.toString()}`;
+                console.log('Making API request to:', url);
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
                     }
-
-                    let html = '<div style="padding: 10px 0;">';
-                    data.records.forEach((record, i) => {
-                        html += `
-                            <div class="price-card">
-                                <div class="price-title">${i + 1}. ${record.market} (${record.state})</div>
-                                <div class="price-details">
-                                    <div class="price-item">
-                                        <div class="price-label">Min</div>
-                                        <div class="price-value">₹${record.min_price}</div>
-                                    </div>
-                                    <div class="price-item">
-                                        <div class="price-label">Max</div>
-                                        <div class="price-value">₹${record.max_price}</div>
-                                    </div>
-                                    <div class="price-item">
-                                        <div class="price-label">Modal</div>
-                                        <div class="price-value">₹${record.modal_price}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    });
-                    html += '</div>';
-                    responseDiv.innerHTML = html;
-                    responseDiv.style.display = 'block';
-                } else {
-                    showMessage(msgDiv, data.error || 'Failed to fetch prices', 'error');
-                }
-            } catch (err) {
-                loading.style.display = 'none';
-                showMessage(msgDiv, 'Error: ' + err.message, 'error');
-            }
-        }
-
-        // ==================== PRICE ALERTS ====================
-        async function createPriceAlert() {
-            const commodity = document.getElementById('alert-commodity').value.trim();
-            const state = document.getElementById('alert-state').value.trim();
-            const threshold = document.getElementById('alert-price').value;
-            const alert_type = document.querySelector('input[name="alert-type"]:checked').value;
-            const msgDiv = document.getElementById('alerts-message');
-            const loading = document.getElementById('alerts-loading');
-
-            if (!commodity || !threshold) {
-                showMessage(msgDiv, 'Please fill all required fields', 'error');
-                return;
-            }
-
-            loading.style.display = 'block';
-            msgDiv.style.display = 'none';
-
-            try {
-                const response = await fetch('/api/price-alerts', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ commodity, state, threshold: parseInt(threshold), alert_type })
                 });
-
+                
+                console.log('API response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
                 const data = await response.json();
-                loading.style.display = 'none';
-
-                if (response.ok) {
-                    showMessage(msgDiv, '✅ Price alert created successfully!', 'success');
-                    document.getElementById('alert-commodity').value = 'wheat';
-                    document.getElementById('alert-state').value = '';
-                    document.getElementById('alert-price').value = '2000';
+                console.log('API response data:', data);
+                
+                // Process the data and update the UI
+                if (data && Array.isArray(data.records)) {
+                    updateMarketPricesUI(data.records);
                 } else {
-                    showMessage(msgDiv, data.error || 'Failed to create alert', 'error');
+                    throw new Error('Invalid data format received from server');
                 }
-            } catch (err) {
+            } catch (error) {
+                console.error('Error fetching market prices:', error);
+                showMessage(responseDiv, 'Error: ' + error.message, 'error');
+            } finally {
                 loading.style.display = 'none';
-                showMessage(msgDiv, 'Error: ' + err.message, 'error');
+                responseDiv.style.display = 'block';
             }
         }
-
-        // ==================== GOVERNMENT SCHEMES ====================
-        async function fetchSchemes() {
-            const lang = document.getElementById('schemes-lang').value;
-            const msgDiv = document.getElementById('schemes-message');
-            const loading = document.getElementById('schemes-loading');
-            const responseDiv = document.getElementById('schemes-response');
-
-            loading.style.display = 'block';
-            responseDiv.classList.remove('show');
-            msgDiv.style.display = 'none';
-
-            try {
-                const response = await fetch(`/api/schemes?lang=${lang}`);
-                const data = await response.json();
-                loading.style.display = 'none';
-
-                if (response.ok) {
-                    responseDiv.textContent = data.summary;
-                    responseDiv.classList.add('show');
-                } else {
-                    showMessage(msgDiv, data.error || 'Failed to fetch schemes', 'error');
-                }
-            } catch (err) {
-                loading.style.display = 'none';
-                showMessage(msgDiv, 'Error: ' + err.message, 'error');
-            }
-        }
-
-        // ==================== SCHEME NOTIFICATIONS ====================
-        async function subscribeSchemes() {
-            const categories = [];
-            document.querySelectorAll('#notifications-modal .checkbox-group input[type="checkbox"]:checked').forEach(el => {
-                categories.push(el.value);
-            });
-            const frequency = document.querySelector('#notifications-modal input[name="frequency"]:checked').value;
-            const msgDiv = document.getElementById('notifications-message');
-            const loading = document.getElementById('notifications-loading');
-
-            if (categories.length === 0) {
-                showMessage(msgDiv, 'Please select at least one category', 'error');
-                return;
-            }
-
-            loading.style.display = 'block';
-            msgDiv.style.display = 'none';
-
-            try {
-                const response = await fetch('/api/scheme-notifications', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ categories, frequency })
-                });
-
-                const data = await response.json();
-                loading.style.display = 'none';
-
-                if (response.ok) {
-                    showMessage(msgDiv, '✅ Successfully subscribed to scheme notifications!', 'success');
-                    document.querySelectorAll('#notifications-modal input[type="checkbox"]').forEach(el => el.checked = false);
-                } else {
-                    showMessage(msgDiv, data.error || 'Subscription failed', 'error');
-                }
-            } catch (err) {
-                loading.style.display = 'none';
-                showMessage(msgDiv, 'Error: ' + err.message, 'error');
-            }
-        }
-
-        // ==================== MARKET UPDATES ====================
-        async function subscribeUpdates() {
-            const commodity = document.getElementById('subscribe-commodity').value.trim();
-            const msgDiv = document.getElementById('subscribe-message');
-            const loading = document.getElementById('subscribe-loading');
-
-            if (!commodity) {
-                showMessage(msgDiv, 'Please enter commodity name', 'error');
-                return;
-            }
-
-            loading.style.display = 'block';
-            msgDiv.style.display = 'none';
-
-            try {
-                const response = await fetch('/api/subscribe', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ commodity })
-                });
-
-                const data = await response.json();
-                loading.style.display = 'none';
-
-                if (response.ok) {
-                    showMessage(msgDiv, `✅ Successfully subscribed to ${commodity} updates!`, 'success');
-                    document.getElementById('subscribe-commodity').value = 'wheat';
-                } else {
-                    showMessage(msgDiv, data.error || 'Subscription failed', 'error');
-                }
-            } catch (err) {
-                loading.style.display = 'none';
-                showMessage(msgDiv, 'Error: ' + err.message, 'error');
-            }
-        }
-
-        // ==================== UTILITY FUNCTIONS ====================
-        function showMessage(element, text, type) {
-            element.textContent = text;
-            element.className = `message ${type}`;
-            element.style.display = 'block';
-        }
-
-        function logout() {
-            if (confirm('Are you sure you want to logout?')) {
-                window.location.href = '/logout';
-            }
-        }
-
-        // ==================== THEME TOGGLE ====================
-        function setTheme(mode) {
-            try {
-                if (mode === 'dark') {
-                    document.documentElement.classList.add('dark');
-                    localStorage.setItem('kisanai-theme', 'dark');
-                } else {
-                    document.documentElement.classList.remove('dark');
-                    localStorage.setItem('kisanai-theme', 'light');
-                }
-            } catch (e) {}
-        }
-
-        // ==================== SIDEBAR TOGGLE ====================
-        function applySidebarState(collapsed) {
-            const root = document.documentElement;
-            if (collapsed) {
-                root.classList.add('sidebar-collapsed');
-            } else {
-                root.classList.remove('sidebar-collapsed');
-            }
-        }
-
-        function toggleSidebar() {
-            try {
-                const root = document.documentElement;
-                const collapsed = !root.classList.contains('sidebar-collapsed');
-                applySidebarState(collapsed);
-                localStorage.setItem('kisanai-sidebar', collapsed ? 'collapsed' : 'expanded');
-            } catch (e) {}
-        }
-
-        // ==================== INITIALIZE ====================
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('Initializing translation and voice assistant...');
-            initVoiceAssistant();
-            loadVoicesOnce();
-            // Apply saved theme early
-            try {
-                const saved = localStorage.getItem('kisanai-theme');
-                if (saved === 'dark') {
-                    document.documentElement.classList.add('dark');
-                }
-            } catch (e) {}
-            // Apply saved sidebar state
-            try {
-                const s = localStorage.getItem('kisanai-sidebar');
-                applySidebarState(s === 'collapsed');
-            } catch (e) {}
+        
+        // Create price cards for each group
+        Object.values(grouped).forEach(group => {
+            const latestPrice = group.prices[0]; // Get the latest price
+            const priceDiff = group.prices.length > 1 
+                ? group.prices[0].modal_price - group.prices[group.prices.length - 1].modal_price
+                : 0;
+            const priceChangeClass = priceDiff > 0 ? 'price-up' : priceDiff < 0 ? 'price-down' : '';
             
-            fetch('/api/user')
-                .then(r => r.json())
-                .then(data => {
-                    if (data.user) {
-                        document.getElementById('sidebar-user-name').textContent = data.user.name || 'User';
-                        if (data.user.phone !== 'guest') {
-                            document.getElementById('sidebar-user-phone').textContent = data.user.phone || '';
+            html += `
+                <div class="price-card" style="
+                    background: white;
+                    border-radius: 8px;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                    margin-bottom: 15px;
+                    overflow: hidden;
+                ">
+                    <div style="
+                        padding: 15px;
+                        border-bottom: 1px solid #eee;
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        background: #f8f9fa;
+                    ">
+                        <div>
+                            <div style="font-weight: 600; font-size: 1.1em; color: #2c3e50;">
+                                ${group.commodity}
+                            </div>
+                            <div style="font-size: 0.9em; color: #7f8c8d; margin-top: 3px;">
+                                ${group.market}, ${group.district}, ${group.state}
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-size: 1.4em; font-weight: 700; color: #27ae60;">
+                                ₹${latestPrice.modal_price} 
+                                <span style="font-size: 0.7em; font-weight: normal; color: #7f8c8d;">/quintal</span>
+                            </div>
+                            ${priceDiff !== 0 ? `
+                                <div style="font-size: 0.8em; margin-top: 3px;" class="${priceChangeClass}">
+                                    ${priceDiff > 0 ? '↑' : '↓'} 
+                                    ₹${Math.abs(priceDiff).toFixed(2)} 
+                                    (${(Math.abs(priceDiff) / latestPrice.modal_price * 100).toFixed(1)}%)
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                    <div style="padding: 10px 15px; font-size: 0.85em; color: #7f8c8d;">
+                        <div style="display: flex; justify-content: space-between; margin: 5px 0;">
+                            <span>Min Price:</span>
+                            <span>₹${latestPrice.min_price}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin: 5px 0;">
+                            <span>Max Price:</span>
+                            <span>₹${latestPrice.max_price}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin: 5px 0; color: #3498db;">
+                            <span>Modal Price:</span>
+                            <span style="font-weight: 600;">₹${latestPrice.modal_price}</span>
+                        </div>
+                        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #eee; color: #95a5a6; font-size: 0.8em;">
+                            Last updated: ${new Date(latestPrice.arrival_date).toLocaleDateString()}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        // Initialize ID verification file input handler
+        document.addEventListener('DOMContentLoaded', () => {
+            const idVerificationFile = document.getElementById('id-verification-file');
+            const fileNameElement = document.getElementById('file-name');
+            const fileErrorElement = document.getElementById('file-error');
+
+            if (idVerificationFile) {
+                idVerificationFile.addEventListener('change', function(e) {
+                    const file = e.target.files[0];
+                    
+                    if (file) {
+                        // Validate file type
+                        const validTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+                        const maxSize = 5 * 1024 * 1024; // 5MB
+                        
+                        if (!validTypes.includes(file.type)) {
+                            fileErrorElement.textContent = 'Invalid file type. Please upload a JPG, PNG, or PDF file.';
+                            fileErrorElement.style.display = 'block';
+                            fileNameElement.textContent = 'No file selected';
+                            e.target.value = ''; // Clear the file input
+                            return;
                         }
+                        
+                        if (file.size > maxSize) {
+                            fileErrorElement.textContent = 'File size exceeds 5MB limit.';
+                            fileErrorElement.style.display = 'block';
+                            fileNameElement.textContent = 'No file selected';
+                            e.target.value = ''; // Clear the file input
+                            return;
+                        }
+                        
+                        // If we get here, the file is valid
+                        fileErrorElement.style.display = 'none';
+                        fileNameElement.textContent = file.name;
                     }
-                    currentUILang = data.ui_language || 'en';
-                    currentVoiceLang = data.voice_code || 'en-US';
-                    
-                    const uiLangSelect = document.getElementById('uiLangSelect');
-                    const contentLangSelect = document.getElementById('contentLangSelect');
-                    
-                    if (uiLangSelect) {
-                        uiLangSelect.value = currentUILang;
-                    }
-                    if (contentLangSelect) {
-                        contentLangSelect.value = data.preferred_language || 'en';
-                    }
-                    
-                    if (currentUILang !== 'en') {
-                        translatePage(currentUILang);
-                    }
-                })
-                .catch(error => {
-                    console.error('Error loading user preferences:', error);
-                });
-
-            // Start alerts polling with visibility-aware loop
-            fetchAlertsAndUpdateBadge();
-            pollAlertsLoop(30000);
-
-            // Clear previous chat response while typing a new question
-            const chatInputEl = document.getElementById('chat-input');
-            if (chatInputEl) {
-                chatInputEl.addEventListener('input', function() {
-                    const responseDiv = document.getElementById('chat-response');
-                    const msgDiv = document.getElementById('chat-message');
-                    if (responseDiv) { responseDiv.textContent = ''; responseDiv.classList.remove('show'); }
-                    if (msgDiv) { msgDiv.style.display = 'none'; msgDiv.textContent = ''; }
                 });
             }
         });
-    </script>
-</body>
-</html>

@@ -1,0 +1,106 @@
+<!-- Weather Modal -->
+<div class="modal fade weather-modal" id="weather-modal" tabindex="-1" role="dialog" aria-labelledby="weatherModalLabel">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 800px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="weatherModalLabel">
+                    <i class="fas fa-cloud-sun"></i> Weather Forecast
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Location and Last Updated -->
+                <div class="weather-location-container">
+                    <div>
+                        <h3 id="weather-location">Loading location...</h3>
+                        <p id="weather-updated">Last updated: Just now</p>
+                    </div>
+                    <button class="refresh-btn" id="refresh-weather">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+                
+                <!-- Tabs Navigation -->
+                <div class="weather-tabs">
+                    <button class="tab-btn active" data-tab="today">Today</button>
+                    <button class="tab-btn" data-tab="hourly">Hourly</button>
+                    <button class="tab-btn" data-tab="daily">Daily</button>
+                </div>
+                
+                <!-- Loading State -->
+                <div id="weather-loading" class="d-none">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <div class="mt-2">
+                        <p>Fetching weather data...</p>
+                        <div class="progress" style="height: 4px; width: 120px; margin: 0 auto;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Today's Weather -->
+                <div id="today-weather" class="weather-tab">
+                    <div class="current-weather">
+                        <div id="current-temp">--°C</div>
+                        <div id="weather-icon" class="weather-icon">
+                            <i class="fas fa-sun"></i>
+                        </div>
+                        <div id="current-condition">--</div>
+                        
+                        <div class="weather-details">
+                            <div>
+                                <i class="fas fa-wind"></i>
+                                <span id="wind-speed">-- km/h</span>
+                            </div>
+                            <div>
+                                <i class="fas fa-wind"></i>
+                                <span id="wind-gust">-- km/h gusts</span>
+                            </div>
+                            <div>
+                                <i class="fas fa-smog"></i>
+                                <span>AQI: </span>
+                                <span id="air-quality" class="aqi-badge">--</span>
+                            </div>
+                </div>
+            </div>
+            
+            <div class="weather-advisory" id="weather-advisory" style="display: none;">
+                <h5><i class="fas fa-info-circle"></i> Farming Advisory</h5>
+                <p id="advisory-text"></p>
+            </div>
+            
+            <div class="hourly-forecast">
+                <h5>Today's Forecast</h5>
+                <div class="d-flex" id="today-hourly-forecast">
+                    <!-- Hourly forecast items will be added here by JavaScript -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Hourly Forecast -->
+        <div id="hourly-weather" class="weather-tab" style="display: none;">
+            <h5 class="mb-3">24-Hour Forecast</h5>
+            <div id="hourly-forecast-list">
+                <!-- Hourly forecast items will be added here by JavaScript -->
+            </div>
+        </div>
+        
+        <!-- Daily Forecast -->
+        <div id="daily-weather" class="weather-tab" style="display: none;">
+            <h5 class="mb-3">7-Day Forecast</h5>
+            <div id="daily-forecast-list">
+                <!-- Daily forecast items will be added here by JavaScript -->
+            </div>
+        </div>
+        
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i> Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

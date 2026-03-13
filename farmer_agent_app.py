@@ -1,19 +1,26 @@
-import os
-import base64
-import json
+# Keep these imports (remove duplicates)
+from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Depends, status, Request, Response, Query
+from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from typing import Dict, List, Optional, Any
+from typing import Dict, Optional, List, Union, Tuple
 from datetime import datetime, timedelta
-from typing import Optional
-import traceback
+import os
+import json
+import base64
 import hashlib
 import time
-
 import aiofiles
 import requests
-from fastapi import FastAPI, File, UploadFile, Form, HTTPException
-from fastapi.responses import JSONResponse, FileResponse
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+import google.generativeai as genai
+from dotenv import load_dotenv
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from enum import Enum, auto
+import traceback
+import random
+from dataclasses import dataclass
+import math
 
 # Load environment variables
 from dotenv import load_dotenv
@@ -41,6 +48,17 @@ DATA_GOV_BASE = "https://api.data.gov.in/resource"
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+# ID Verification Constants
+class DocumentType(str, Enum):
+    AADHAAR = "aadhaar"
+    LAND_RECORD = "land_record"
+    RATION_CARD = "ration_card"
+    CASTE_CERTIFICATE = "caste_certificate"
+
+ALLOWED_ID_TYPES = [t.value for t in DocumentType]
+ALLOWED_FILE_TYPES = {"image/jpeg", "image/png", "application/pdf"}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+
 # Rate limiting tracking
 RATE_LIMIT_TRACKER = {
     "quota_exceeded": False,
@@ -52,9 +70,10 @@ RATE_LIMIT_TRACKER = {
 # ---------- APP SETUP ----------
 app = FastAPI(title="FarmerAgent")
 
+# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"],  # For development only, restrict in production
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -66,9 +85,23 @@ SUBSCRIPTIONS_DB = {}
 PRICE_ALERTS_DB = {}
 SCHEME_NOTIFICATIONS_DB = {}
 NOTIFICATIONS_DB = {}
+user_profiles = {}  # For storing document verification data
+
+# User profile model
+class UserProfile(BaseModel):
+    name: Optional[str] = None
+    age: Optional[int] = None
+    state: Optional[str] = None
+    category: Optional[str] = None
+    is_farmer: Optional[bool] = None
+    land_size: Optional[float] = None
+    income_group: Optional[str] = None
+    documents_uploaded: Dict[DocumentType, bool] = {doc_type: False for doc_type in DocumentType}
+    last_updated: Optional[datetime] = None
 
 # ---------- CACHE ----------
-MARKET_CACHE = {"updated_at": None, "commodity": None, "records": []}
+# MARKET_CACHE will store data as {"commodity_state": {"updated_at": datetime, "records": [...]}}
+MARKET_CACHE = {}
 SCHEMES_CACHE = {"updated_at": None, "summary": None, "raw": None}
 
 # ---------- LAZY IMPORTS FOR TTS/STT ----------
@@ -212,7 +245,20 @@ def get_stt_model(model_size="small", device="cpu"):
     return _stt_model
 
 def get_mock_market_data(commodity: str, state: Optional[str] = None):
-    import random
+    """Generate mock market data for testing with state-specific data"""
+    states = {
+        "karnataka": ["Bangalore", "Mysore", "Hubli", "Mangalore"],
+        "andhra pradesh": ["Vijayawada", "Guntur", "Nellore", "Kurnool"],
+        "tamil nadu": ["Chennai", "Coimbatore", "Madurai", "Salem"],
+        "maharashtra": ["Mumbai", "Pune", "Nagpur", "Nashik"],
+        "punjab": ["Amritsar", "Ludhiana", "Jalandhar", "Patiala"],
+        "gujarat": ["Ahmedabad", "Surat", "Vadodara", "Rajkot"],
+        "rajasthan": ["Jaipur", "Jodhpur", "Udaipur", "Kota"],
+        "west bengal": ["Kolkata", "Asansol", "Siliguri", "Durgapur"],
+        "uttar pradesh": ["Lucknow", "Kanpur", "Varanasi", "Agra"],
+        "bihar": ["Patna", "Gaya", "Bhagalpur", "Muzaffarpur"]
+    }
+    
     base_prices = {
         "wheat": (2000, 2500),
         "rice": (2500, 3500),
@@ -222,23 +268,29 @@ def get_mock_market_data(commodity: str, state: Optional[str] = None):
         "tomato": (1200, 2500)
     }
     
-    base = base_prices.get(commodity.lower(), (1000, 2000))
-    records = []
+    # If state is provided but not in our mock data, use a default state
+    if state and state.lower() not in states:
+        state = "karnataka"  # Default state
     
-    for i in range(5):
-        price = random.randint(base[0], base[1])
-        records.append({
-            "state": state or "Karnataka",
-            "district": f"District {i+1}",
-            "market": f"Market {i+1}",
-            "commodity": commodity.capitalize(),
-            "variety": "Common",
-            "grade": "FAQ",
-            "arrival_date": (datetime.utcnow() - timedelta(days=i)).strftime("%d/%m/%Y"),
-            "min_price": str(price - 100),
-            "max_price": str(price + 100),
-            "modal_price": str(price)
-        })
+    # If no state provided, use all states
+    selected_states = [state.lower()] if state else states.keys()
+    
+    records = []
+    for state_name in selected_states:
+        for i, city in enumerate(states[state_name]):
+            base = base_prices.get(commodity.lower(), (1000, 2000))
+            price = random.randint(base[0], base[1])
+            records.append({
+                "state": state_name.title(),
+                "district": city,
+                "market": f"{city} APMC",
+                "commodity": commodity.capitalize(),
+                "variety": "Good Quality",
+                "min_price": str(round(price * 0.9, 2)),
+                "max_price": str(round(price * 1.1, 2)),
+                "modal_price": str(price),
+                "price_date": (datetime.utcnow() - timedelta(days=random.randint(0, 7))).strftime("%Y-%m-%d")
+            })
     
     return records
 
@@ -297,6 +349,10 @@ class SchemeNotificationReq(BaseModel):
     phone: str
     categories: list
     frequency: str
+
+class IDVerificationRequest(BaseModel):
+    document_type: str = Field(..., description="Type of document to verify")
+    phone: str = Field(..., description="User's phone number")
 
 # ---------- AUTHENTICATION ENDPOINTS ----------
 
@@ -558,6 +614,7 @@ async def diagnose_image(file: UploadFile = File(...), crop: Optional[str] = For
         }
         
         lang_name = lang_names.get(lang, "English")
+        
         lang_instr = f"Respond in {lang_name} language."
         crop_context = f"The crop type is: {crop}. " if crop else ""
         
@@ -592,23 +649,29 @@ async def diagnose_image(file: UploadFile = File(...), crop: Optional[str] = For
 @app.get("/market-prices")
 async def market_prices(commodity: str = "wheat", state: Optional[str] = None, mandi: Optional[str] = None, force_refresh: bool = False):
     global MARKET_CACHE
+    
+    # Create a cache key that includes both commodity and state
+    cache_key = f"{commodity.lower()}_{state.lower() if state else 'all'}"
     now = datetime.utcnow()
     
+    # Check cache validity
+    cache_entry = MARKET_CACHE.get(cache_key, {})
     cache_valid = (
-        MARKET_CACHE["updated_at"] and 
-        MARKET_CACHE["commodity"] == commodity and 
-        (now - MARKET_CACHE["updated_at"]) < timedelta(minutes=30) and
+        cache_entry.get("updated_at") and 
+        (now - cache_entry["updated_at"]) < timedelta(minutes=30) and
         not force_refresh
     )
     
-    if cache_valid and MARKET_CACHE["records"]:
+    if cache_valid and cache_entry.get("records"):
         return {
             "source": "data.gov.in (cached)",
             "commodity": commodity,
-            "fetched_at": MARKET_CACHE["updated_at"].isoformat(),
-            "records": MARKET_CACHE["records"]
+            "state": state,
+            "fetched_at": cache_entry["updated_at"].isoformat(),
+            "records": cache_entry["records"]
         }
     
+    # If not using cache, fetch fresh data
     if DATA_GOV_API_KEY:
         try:
             url = f"{DATA_GOV_BASE}/{DATA_GOV_RESOURCE_ID}"
@@ -631,17 +694,34 @@ async def market_prices(commodity: str = "wheat", state: Optional[str] = None, m
             records = data.get("records") or data.get("data") or []
             
             if records:
-                MARKET_CACHE = {"updated_at": now, "commodity": commodity, "records": records}
-                return {"source": "data.gov.in (fresh)", "commodity": commodity, "fetched_at": now.isoformat(), "records": records}
+                # Update cache with new data
+                MARKET_CACHE[cache_key] = {
+                    "updated_at": now,
+                    "records": records
+                }
+                return {
+                    "source": "data.gov.in (fresh)",
+                    "commodity": commodity,
+                    "state": state,
+                    "fetched_at": now.isoformat(),
+                    "records": records
+                }
         except Exception as e:
             print(f"API fetch error: {e}")
     
+    # Fallback to mock data if API fails or no API key
     records = get_mock_market_data(commodity, state)
-    MARKET_CACHE = {"updated_at": now, "commodity": commodity, "records": records}
+    
+    # Update cache with mock data
+    MARKET_CACHE[cache_key] = {
+        "updated_at": now,
+        "records": records
+    }
     
     return {
         "source": "mock data (demo mode)",
         "commodity": commodity,
+        "state": state,
         "fetched_at": now.isoformat(),
         "records": records,
         "note": "Connect DATA_GOV_API_KEY for real market data"
@@ -836,3 +916,248 @@ async def shutdown_event():
     """Shutdown scheduler gracefully"""
     scheduler.shutdown()
     print("Background scheduler stopped")
+
+# ========== USER PREFERENCES ENDPOINT ==========
+
+@app.get("/api/user")
+async def get_user_preferences(phone: str = "guest"):
+    """
+    Get user preferences and profile information.
+    This is a simplified version - in a real app, you would get this from a database.
+    """
+    # Default values for guest user
+    user_data = {
+        "user": {
+            "name": "Guest User",
+            "phone": "guest",
+            "is_guest": True
+        },
+        "ui_language": "en",
+        "voice_code": "en-US",
+        "preferred_language": "en"
+    }
+    
+    # If not guest, try to get user data from USERS_DB
+    if phone != "guest" and phone in USERS_DB:
+        user = USERS_DB[phone]
+        user_data["user"] = {
+            "name": user.get("name", "User"),
+            "phone": phone,
+            "state": user.get("state"),
+            "district": user.get("district"),
+            "is_guest": False
+        }
+        user_data["ui_language"] = user.get("ui_language", "en")
+        user_data["voice_code"] = user.get("voice_code", "en-US")
+        user_data["preferred_language"] = user.get("preferred_language", "en")
+    
+    return JSONResponse(content=user_data)
+
+# ========== WEATHER ENDPOINT ==========
+
+@app.get("/weather")
+async def get_weather(city: str = "Hyderabad"):
+    """
+    Get weather data for a specific city.
+    For now, returns mock data. In a real application, you would connect to a weather API.
+    """
+    try:
+        # Mock weather data - replace with actual API call in production
+        weather_data = {
+            "location": {
+                "city": city,
+                "country": "India"
+            },
+            "current": {
+                "temp_c": 28.5,
+                "condition": {
+                    "text": "Partly cloudy",
+                    "icon": "//cdn.weatherapi.com/weather/64x64/day/116.png"
+                },
+                "wind_kph": 12.3,
+                "wind_gust_kph": 18.5,
+                "humidity": 65,
+                "precip_mm": 0.1,
+                "feelslike_c": 30.2,
+                "uv": 6.0,
+                "air_quality": {
+                    "us-epa-index": 2,
+                    "gb-defra-index": 4
+                }
+            },
+            "forecast": {
+                "forecastday": [
+                    {
+                        "date": "2023-06-15",
+                        "day": {
+                            "maxtemp_c": 32.0,
+                            "mintemp_c": 25.0,
+                            "avgtemp_c": 28.5,
+                            "maxwind_kph": 15.0,
+                            "totalprecip_mm": 0.2,
+                            "avghumidity": 68,
+                            "condition": {
+                                "text": "Partly cloudy",
+                                "icon": "//cdn.weatherapi.com/weather/64x64/day/116.png"
+                            },
+                            "uv": 6.0
+                        },
+                        "hour": [
+                            {
+                                "time": "00:00",
+                                "temp_c": 26.0,
+                                "condition": {
+                                    "text": "Clear",
+                                    "icon": "//cdn.weatherapi.com/weather/64x64/night/113.png"
+                                }
+                            },
+                            # Add more hourly data as needed
+                        ]
+                    }
+                ]
+            }
+        }
+        
+        return JSONResponse(content=weather_data)
+    except Exception as e:
+        print(f"Error getting weather data: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch weather data")
+
+# ========== ID VERIFICATION ENDPOINTS ==========
+# ============== ID VERIFICATION UTILITIES ==============
+
+def extract_text_from_document(file_path: str, doc_type: DocumentType) -> dict:
+    """Mock implementation - replace with actual document processing"""
+    if doc_type == DocumentType.AADHAAR:
+        return {"name": "Test User", "age": "30", "state": "Karnataka"}
+    elif doc_type == DocumentType.LAND_RECORD:
+        return {"farmer": "true", "land_size": "1.5", "state": "Karnataka"}
+    elif doc_type == DocumentType.RATION_CARD:
+        return {"income_group": "BPL"}
+    elif doc_type == DocumentType.CASTE_CERTIFICATE:
+        return {"category": "SC"}
+    return {}
+
+def determine_eligible_schemes(profile: UserProfile) -> tuple[list[str], list[str]]:
+    """Determine eligible schemes based on user profile data"""
+    eligible = []
+    missing = []
+    
+    if profile.is_farmer and profile.land_size and profile.land_size <= 2:
+        eligible.append("PM-KISAN")
+    else:
+        if not profile.is_farmer:
+            missing.append("land_record")
+    
+    if profile.income_group and profile.income_group in ["BPL", "EWS"]:
+        eligible.append("Seed & Fertilizer Subsidy")
+    elif not profile.income_group:
+        missing.append("ration_card")
+    
+    if profile.category and profile.category in ["SC", "ST"]:
+        eligible.append("SC/ST Farmer Grant")
+    elif not profile.category:
+        missing.append("caste_certificate")
+    
+    if profile.state == "Tamil Nadu":
+        eligible.append("Tamil Nadu Free Crop Insurance")
+    
+    return eligible, missing
+
+@app.post("/verify-id")
+async def verify_id(
+    file: UploadFile = File(...),
+    document_type: str = Form(...),
+    phone: str = Form(...)
+):
+    try:
+        # Validate document type
+        try:
+            doc_type = DocumentType(document_type)
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid document type. Must be one of: {[t.value for t in DocumentType]}"
+            )
+        
+        # Save uploaded file
+        file_path = await save_upload_file(file)
+        
+        # Extract data from document
+        extracted_data = extract_text_from_document(file_path, doc_type)
+        
+        # Get or create user profile
+        if phone not in user_profiles:
+            user_profiles[phone] = UserProfile()
+        
+        # Update profile with extracted data
+        profile = user_profiles[phone]
+        
+        if doc_type == DocumentType.AADHAAR:
+            profile.name = extracted_data.get("name")
+            if "age" in extracted_data:
+                profile.age = int(extracted_data["age"])
+            profile.state = extracted_data.get("state")
+        elif doc_type == DocumentType.LAND_RECORD:
+            profile.is_farmer = extracted_data.get("farmer", "").lower() == "true"
+            if "land_size" in extracted_data:
+                profile.land_size = float(extracted_data["land_size"])
+            if "state" in extracted_data:
+                profile.state = extracted_data["state"]
+        elif doc_type == DocumentType.RATION_CARD:
+            profile.income_group = extracted_data.get("income_group")
+        elif doc_type == DocumentType.CASTE_CERTIFICATE:
+            profile.category = extracted_data.get("category")
+        
+        profile.documents_uploaded[doc_type] = True
+        profile.last_updated = datetime.utcnow()
+        
+        # Determine eligible schemes
+        eligible_schemes, missing_fields = determine_eligible_schemes(profile)
+        
+        # Prepare response
+        response_data = {
+            "status": "success",
+            "extracted_data": {
+                "name": profile.name,
+                "age": profile.age,
+                "state": profile.state,
+                "category": profile.category,
+                "is_farmer": profile.is_farmer,
+                "land_size": profile.land_size,
+                "income_group": profile.income_group
+            },
+            "eligible_schemes": eligible_schemes,
+            "missing_fields": missing_fields
+        }
+        
+        return response_data
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+async def save_upload_file(upload_file: UploadFile, destination: str = "uploads") -> str:
+    """Save uploaded file to the specified directory and return the file path."""
+    try:
+        os.makedirs(destination, exist_ok=True)
+        file_path = os.path.join(destination, upload_file.filename)
+        
+        # Handle filename conflicts
+        counter = 1
+        name, ext = os.path.splitext(upload_file.filename)
+        while os.path.exists(file_path):
+            file_path = os.path.join(destination, f"{name}_{counter}{ext}")
+            counter += 1
+        
+        # Save the file
+        with open(file_path, "wb") as buffer:
+            content = await upload_file.read()
+            buffer.write(content)
+        
+        return file_path
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error saving file: {str(e)}")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("farmer_agent_app:app", host="0.0.0.0", port=8000, reload=True)

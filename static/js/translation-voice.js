@@ -87,9 +87,12 @@ function initVoiceAssistant() {
         console.log('Recognized:', transcript);
         
         // Put the text in the chat input
-        const chatInput = document.getElementById('chatInput');
+        const chatInput = document.querySelector('#chat-modal #chat-input');
         if (chatInput) {
             chatInput.value = transcript;
+            chatInput.focus();
+        } else {
+            console.warn('Chat input textarea not found in modal');
         }
         
         stopListening();

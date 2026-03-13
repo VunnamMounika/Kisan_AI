@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KisanAI - Smart Farming Assistant</title>
     <style>
+        /* ===================================
+           GLOBAL RESET & BASE STYLES
+           =================================== */
         * {
             margin: 0;
             padding: 0;
@@ -13,14 +16,41 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 20px;
+            overflow-x: hidden;
+            position: relative;
         }
 
+        /* ===================================
+           BACKGROUND VIDEO
+           =================================== */
+        .background-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -2;
+        }
+
+        .video-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: -1;
+        }
+
+        /* ===================================
+           CONTAINER LAYOUT
+           =================================== */
         .container {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -28,11 +58,40 @@
             max-width: 1000px;
             width: 100%;
             align-items: center;
+            animation: fadeInUp 0.8s ease-out;
+            position: relative;
+            z-index: 1;
         }
 
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ===================================
+           HERO SECTION STYLING
+           =================================== */
         .hero {
             color: white;
             z-index: 1;
+            animation: slideInLeft 0.8s ease-out 0.2s both;
+        }
+
+        @keyframes slideInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
         }
 
         .hero h1 {
@@ -40,11 +99,25 @@
             margin-bottom: 20px;
             font-weight: 700;
             text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            letter-spacing: -1px;
         }
 
         .hero-icon {
             font-size: 5rem;
             margin-bottom: 20px;
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateY(0);
+            }
+            40% {
+                transform: translateY(-10px);
+            }
+            60% {
+                transform: translateY(-5px);
+            }
         }
 
         .hero p {
@@ -52,6 +125,7 @@
             line-height: 1.6;
             margin-bottom: 20px;
             opacity: 0.95;
+            letter-spacing: 0.3px;
         }
 
         .features {
@@ -64,6 +138,12 @@
             display: flex;
             gap: 15px;
             align-items: center;
+            transition: all 0.3s ease;
+            padding: 8px 0;
+        }
+
+        .feature-item:hover {
+            transform: translateX(5px);
         }
 
         .feature-item::before {
@@ -71,21 +151,52 @@
             font-size: 1.5rem;
             font-weight: bold;
             color: #4ade80;
+            transition: all 0.3s ease;
         }
 
+        .feature-item:hover::before {
+            transform: scale(1.2);
+            color: #22c55e;
+        }
+
+        /* ===================================
+           GLASSMORPHISM AUTH CARD
+           =================================== */
         .auth-card {
-            background: white;
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
             border-radius: 20px;
             padding: 40px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 
+                0 8px 32px 0 rgba(31, 38, 135, 0.37),
+                0 20px 60px rgba(0, 0, 0, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
             width: 100%;
+            animation: slideInRight 0.8s ease-out 0.4s both;
         }
 
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* ===================================
+           ENHANCED TAB STYLING
+           =================================== */
         .tabs {
             display: flex;
             gap: 10px;
             margin-bottom: 30px;
-            border-bottom: 2px solid #f0f0f0;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            position: relative;
         }
 
         .tab-button {
@@ -94,30 +205,55 @@
             border: none;
             font-size: 1rem;
             cursor: pointer;
-            color: #999;
+            color: rgba(255, 255, 255, 0.7);
             font-weight: 600;
             border-bottom: 3px solid transparent;
-            transition: all 0.3s;
+            transition: all 0.3s ease;
+            position: relative;
+            letter-spacing: 0.5px;
+        }
+
+        .tab-button::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.3s ease;
         }
 
         .tab-button.active {
-            color: #667eea;
-            border-bottom-color: #667eea;
+            color: white;
+            text-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
         }
 
+        .tab-button.active::after {
+            width: 100%;
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.6);
+        }
+
+        .tab-button:hover:not(.active) {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        /* ===================================
+           TAB CONTENT ANIMATIONS
+           =================================== */
         .tab-content {
             display: none;
         }
 
         .tab-content.active {
             display: block;
-            animation: slideIn 0.3s ease;
+            animation: slideIn 0.5s ease;
         }
 
         @keyframes slideIn {
             from {
                 opacity: 0;
-                transform: translateY(10px);
+                transform: translateY(20px);
             }
             to {
                 opacity: 1;
@@ -125,37 +261,65 @@
             }
         }
 
+        /* ===================================
+           FORM GROUP STYLING
+           =================================== */
         .form-group {
             margin-bottom: 20px;
+            position: relative;
         }
 
         label {
             display: block;
             margin-bottom: 8px;
-            color: #333;
+            color: white;
             font-weight: 600;
             font-size: 0.95rem;
+            letter-spacing: 0.3px;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
         }
 
+        /* ===================================
+           ENHANCED INPUT FIELD STYLING
+           =================================== */
         input[type="text"],
         input[type="password"],
         input[type="email"],
         input[type="number"] {
             width: 100%;
             padding: 12px 16px;
-            border: 2px solid #e0e0e0;
+            border: 2px solid rgba(255, 255, 255, 0.2);
             border-radius: 10px;
             font-size: 1rem;
-            transition: all 0.3s;
+            transition: all 0.3s ease;
             font-family: inherit;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            backdrop-filter: blur(5px);
+        }
+
+        input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+            transition: opacity 0.3s ease;
+        }
+
+        input:focus::placeholder {
+            opacity: 0.3;
         }
 
         input:focus {
             outline: none;
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            border-color: rgba(102, 126, 234, 0.8);
+            background: rgba(255, 255, 255, 0.15);
+            transform: scale(1.02);
+            box-shadow: 
+                0 0 0 3px rgba(102, 126, 234, 0.2),
+                0 0 20px rgba(102, 126, 234, 0.3);
         }
 
+        /* ===================================
+           ENHANCED BUTTON STYLING
+           =================================== */
         .button-group {
             display: flex;
             gap: 12px;
@@ -170,60 +334,137 @@
             font-size: 1rem;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            letter-spacing: 0.5px;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s ease, height 0.6s ease;
+        }
+
+        button:hover::before {
+            width: 300px;
+            height: 300px;
         }
 
         .btn-primary {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
         }
 
         .btn-primary:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+            box-shadow: 
+                0 10px 25px rgba(102, 126, 234, 0.4),
+                0 0 20px rgba(102, 126, 234, 0.2);
+            background: linear-gradient(135deg, #7c8ff0 0%, #8b5cf6 100%);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px);
+            box-shadow: 
+                0 4px 15px rgba(102, 126, 234, 0.3),
+                0 0 10px rgba(102, 126, 234, 0.1);
         }
 
         .btn-secondary {
-            background: #f0f0f0;
-            color: #333;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(5px);
         }
 
         .btn-secondary:hover {
-            background: #e0e0e0;
+            background: rgba(255, 255, 255, 0.3);
             transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.5);
         }
 
+        .btn-secondary:active {
+            transform: translateY(1px);
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        /* ===================================
+           MESSAGE STYLING
+           =================================== */
         .message {
             padding: 14px;
             border-radius: 10px;
             margin-bottom: 20px;
             display: none;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            animation: messageSlide 0.3s ease;
+        }
+
+        @keyframes messageSlide {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .message.success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
+            background: rgba(74, 222, 128, 0.2);
+            color: #bbf7d0;
+            border: 1px solid rgba(74, 222, 128, 0.3);
             display: block;
         }
 
         .message.error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
+            background: rgba(248, 113, 113, 0.2);
+            color: #fecaca;
+            border: 1px solid rgba(248, 113, 113, 0.3);
             display: block;
         }
 
+        /* ===================================
+           LOADING STYLING
+           =================================== */
         .loading {
             display: none;
             text-align: center;
-            color: #667eea;
+            color: white;
             font-weight: 600;
+            padding: 10px;
+            animation: pulse 1.5s ease-in-out infinite;
         }
 
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* ===================================
+           RESPONSIVE IMPROVEMENTS
+           =================================== */
         @media (max-width: 768px) {
             .container {
                 grid-template-columns: 1fr;
+                gap: 20px;
+                padding: 10px;
             }
 
             .hero h1 {
@@ -233,10 +474,54 @@
             .hero {
                 display: none;
             }
+
+            .auth-card {
+                padding: 30px 20px;
+                margin: 10px;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            button {
+                margin-bottom: 10px;
+            }
+
+            .tab-button {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .auth-card {
+                padding: 20px 15px;
+            }
+
+            input[type="text"],
+            input[type="password"],
+            input[type="email"],
+            input[type="number"] {
+                padding: 10px 14px;
+            }
+
+            button {
+                padding: 12px;
+                font-size: 0.9rem;
+            }
         }
     </style>
 </head>
 <body>
+    <!-- Background Video -->
+<video autoplay muted loop playsinline class="background-video">
+        <source src="{{ url_for('static', filename='videos/5049370-hd_1920_1080_24fps.mp4') }}" type="video/mp4">
+    </video>
+    
+    <!-- Video Overlay -->
+    <div class="video-overlay"></div>
+    
     <div class="container">
         <div class="hero">
             <div class="hero-icon">🌾</div>

@@ -32,6 +32,9 @@ Thumbs.db
 htmlcov/
 
 # Env/config
+.env
+.env.local
+.env.production
 
 
 # Uploads and generated media (keep folder untracked)

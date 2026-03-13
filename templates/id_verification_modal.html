@@ -1,0 +1,123 @@
+<!-- templates/id_verification_modal.html -->
+<div id="id-verification-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" id="close-verification-modal">&times;</span>
+        <h2>🔒 Verify Your Identity</h2>
+        <p>Upload a government-issued ID to verify your identity and check eligibility for government schemes.</p>
+        
+        <div id="id-verification-message" class="alert" style="display: none;"></div>
+        
+        <form id="id-verification-form" onsubmit="event.preventDefault(); verifyID();">
+            <div class="form-group">
+                <label for="document-type">Document Type</label>
+                <div class="document-options">
+                    <div class="document-option">
+                        <input type="radio" id="aadhaar-doc" name="document-type" value="aadhaar" required>
+                        <label for="aadhaar-doc" class="document-label">
+                            <i class="fas fa-id-card"></i>
+                            <span>Aadhaar Card</span>
+                        </label>
+                    </div>
+                    <div class="document-option">
+                        <input type="radio" id="land-doc" name="document-type" value="land_record">
+                        <label for="land-doc" class="document-label">
+                            <i class="fas fa-map-marked-alt"></i>
+                            <span>Land Record</span>
+                        </label>
+                    </div>
+                    <div class="document-option">
+                        <input type="radio" id="caste-doc" name="document-type" value="caste_certificate">
+                        <label for="caste-doc" class="document-label">
+                            <i class="fas fa-certificate"></i>
+                            <span>Caste Certificate</span>
+                        </label>
+                    </div>
+                    <div class="document-option">
+                        <input type="radio" id="ration-doc" name="document-type" value="ration_card">
+                        <label for="ration-doc" class="document-label">
+                            <i class="fas fa-utensils"></i>
+                            <span>Ration Card</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="id-verification-file">Upload Document</label>
+                <div class="file-upload-wrapper">
+                    <input type="file" class="file-upload" id="id-verification-file" accept=".jpg,.jpeg,.png,.pdf" required>
+                    <label for="id-verification-file" class="file-upload-label">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <span>Choose file (JPG, PNG, PDF, max 5MB)</span>
+                    </label>
+                    <div id="file-name" class="file-name">No file selected</div>
+                    <div id="file-error" class="file-error" style="display: none; color: #dc3545; margin-top: 5px; font-size: 0.85em;"></div>
+                </div>
+            </div>
+            
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="reset-verification-btn" onclick="resetVerificationForm()">
+                    <i class="fas fa-redo"></i> Reset
+                </button>
+                <button type="submit" class="btn btn-primary" id="verify-id-btn">
+                    <i class="fas fa-check-circle"></i> Verify ID
+                </button>
+            </div>
+        </form>
+        
+        <div id="verification-loading" class="verification-loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Verifying your document. Please wait...</p>
+        </div>
+        
+        <div id="verification-results" style="display: none; margin-top: 2rem;">
+            <div class="verification-success mb-4">
+                <div class="success-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <h3>Verification Successful!</h3>
+                <p>Your document has been successfully verified.</p>
+            </div>
+            
+            <div class="verification-details">
+                <div class="document-info card mb-4">
+                    <div class="card-header">
+                        <i class="fas fa-file-upload"></i> Uploaded Document
+                    </div>
+                    <div class="card-body">
+                        <div id="file-info" class="file-info"></div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="user-info card mb-4">
+                            <div class="card-header">
+                                <i class="fas fa-user"></i> User Information
+                            </div>
+                            <div class="card-body">
+                                <div id="user-details" class="user-details"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="schemes-info card mb-4">
+                            <div class="card-header">
+                                <i class="fas fa-award"></i> Eligible Schemes
+                            </div>
+                            <div class="card-body">
+                                <div id="eligible-schemes" class="schemes-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include the verification styles -->
+<link rel="stylesheet" href="{{ url_for('static', filename='css/verification-styles.css') }}">
+<!-- Include the verification script -->
+<script src="{{ url_for('static', filename='js/id_verification.js') }}"></script>
